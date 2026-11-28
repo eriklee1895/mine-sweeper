@@ -84,6 +84,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
 
     let summary: {
       tone: 'normal' | 'ready' | 'overflagged';
+      clueNumber?: number;
       text: string;
     } | null = null;
 
@@ -118,12 +119,14 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
         if (remaining < 0) {
           summary = {
             tone: 'overflagged',
-            text: `数字 ${c.adjacentMines} 旁边插了 ${flags} 面旗（多插了 ${Math.abs(remaining)} 面旗，快检查一下！）`,
+            clueNumber: c.adjacentMines,
+            text: `旁边插了 ${flags} 面旗（多插了 ${Math.abs(remaining)} 面旗，快检查一下！）`,
           };
         } else if (remaining === 0 && unknowns > 0) {
           summary = {
             tone: 'ready',
-            text: `数字 ${c.adjacentMines} 的雷已找齐！再点一下它就能一键翻开剩下的 ${unknowns} 格`,
+            clueNumber: c.adjacentMines,
+            text: `雷已找齐！再点一下它就能一键翻开剩下的 ${unknowns} 格`,
           };
         } else if (unknowns > 0) {
           const draftNote =
@@ -132,7 +135,8 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
               : '';
           summary = {
             tone: 'normal',
-            text: `数字 ${c.adjacentMines} · 已插 ${flags} 旗 · 还差 ${remaining} 颗雷 · 亮起 ${unknowns} 个未知格${draftNote}`,
+            clueNumber: c.adjacentMines,
+            text: `已插 ${flags} 旗 · 还差 ${remaining} 颗雷 · 亮起 ${unknowns} 个未知格${draftNote}`,
           };
         }
       }
@@ -284,10 +288,10 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     <div className="flex flex-col items-center gap-2">
       {/* Live mini mental-math spatial bar (Kids Mode only; fixed height so zero layout shift) */}
       {isKidsMode && (
-        <div className="min-h-[26px] flex items-center justify-center px-2">
+        <div className="min-h-[30px] flex items-center justify-center px-2">
           {hoveredSummary ? (
             <div
-              className="inline-flex items-center px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all"
+              className="inline-flex flex-wrap items-center justify-center gap-1 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all"
               style={{
                 backgroundColor:
                   hoveredSummary.tone === 'overflagged'
@@ -300,10 +304,36 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
                     ? 'var(--accent-mine)'
                     : hoveredSummary.tone === 'ready'
                       ? 'var(--accent-safe)'
-                      : 'var(--accent-amber)',
+                      : 'var(--text-primary)',
               }}
             >
-              {hoveredSummary.text}
+              {hoveredSummary.clueNumber !== undefined && (
+                <>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full font-extrabold tabular-nums num-${hoveredSummary.clueNumber}`}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    数字 {hoveredSummary.clueNumber}
+                  </span>
+                  <span
+                    className="font-bold -ml-0.5"
+                    style={{
+                      color:
+                        hoveredSummary.tone === 'overflagged'
+                          ? 'var(--accent-mine)'
+                          : hoveredSummary.tone === 'ready'
+                            ? 'var(--accent-safe)'
+                            : 'var(--accent-amber)',
+                    }}
+                  >
+                    ：
+                  </span>
+                </>
+              )}
+              <span>{hoveredSummary.text}</span>
             </div>
           ) : null}
         </div>
