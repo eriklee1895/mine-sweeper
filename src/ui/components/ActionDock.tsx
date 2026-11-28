@@ -59,7 +59,7 @@ export const ActionDock: React.FC = () => {
         <button
           type="button"
           disabled={!canHint}
-          onClick={requestHint}
+          onClick={() => requestHint()}
           title="快捷键 H：先看推理线索，再按一次看推导结论"
           className="h-[44px] px-4 sm:px-5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow-sm"
           style={{

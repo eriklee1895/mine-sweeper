@@ -74,7 +74,10 @@ function collectFrontierConstraints(board: BoardState): {
   return { constraints, allUnknowns, frontierUnknownSet };
 }
 
-function detectWrongFlagStep(board: BoardState): ReasoningStep | null {
+function detectWrongFlagStep(
+  board: BoardState,
+  preferredAnchor?: number | null,
+): ReasoningStep | null {
   const wrongFlags: number[] = [];
   for (const cell of board.cells) {
     if (cell.mark === 'flag' && !cell.isMine) {
@@ -83,10 +86,10 @@ function detectWrongFlagStep(board: BoardState): ReasoningStep | null {
   }
   if (wrongFlags.length === 0) return null;
 
-  // Prefer a wrong flag adjacent to a revealed number (especially one that is over-flagged)
+  // Prefer a wrong flag adjacent to a revealed number (especially over-flagged or near preferredAnchor)
   let bestFlag = wrongFlags[0];
   let bestClues: number[] = [];
-  let bestPriority = -1;
+  let bestScore = -Infinity;
 
   for (const flagIdx of wrongFlags) {
     const neighbors = getNeighbors(flagIdx, board.cols, board.rows);
@@ -106,9 +109,14 @@ function detectWrongFlagStep(board: BoardState): ReasoningStep | null {
         }
       }
     }
-    const priority = overFlagged ? 3 : adjClues.length > 0 ? 2 : 1;
-    if (priority > bestPriority) {
-      bestPriority = priority;
+    const basePriority = overFlagged ? 300 : adjClues.length > 0 ? 200 : 100;
+    const distPenalty =
+      preferredAnchor !== undefined && preferredAnchor !== null
+        ? manhattanDistance(flagIdx, preferredAnchor, board.cols) * 4
+        : 0;
+    const score = basePriority - distPenalty;
+    if (score > bestScore) {
+      bestScore = score;
       bestFlag = flagIdx;
       bestClues = adjClues;
     }
@@ -145,6 +153,16 @@ function detectWrongFlagStep(board: BoardState): ReasoningStep | null {
         `想一想：结合旁边其他数字，哪一面小红旗其实下面没有雷？先把它取消掉吧！`,
       ],
       revealExplanation: `${targetCoord} 这一格其实没有雷，把这面小红旗取消掉，就能回到正确的推理轨道啦。`,
+      quiz: {
+        question: '发现有小红旗标错位置啦，我们下一步应该怎么做？',
+        options: [
+          { id: 'unflag', label: '🚩 先拔掉标错的小红旗' },
+          { id: 'reveal', label: '⛏️ 不管红旗直接硬猜翻格' },
+        ],
+        correctId: 'unflag',
+        correctFeedback: '太棒了！先把错误标记清理干净，后面的推理才不会跟着走偏！',
+        wrongFeedback: '红旗标错会误导旁边的数字哦，先拔掉标错的小红旗再推才稳妥！',
+      },
     };
   }
 
@@ -164,15 +182,26 @@ function detectWrongFlagStep(board: BoardState): ReasoningStep | null {
       `想一想：试着把靠猜插上的小红旗取消掉，只标记 100% 确定的雷。`,
     ],
     revealExplanation: `${targetCoord} 下方其实不是地雷，把它的小红旗取消掉再继续推理吧！`,
+    quiz: {
+      question: '有小红旗靠猜插错了，下一步应该做什么？',
+      options: [
+        { id: 'unflag', label: '🚩 先取消这面不确定的红旗' },
+        { id: 'reveal', label: '⛏️ 留着红旗继续猜' },
+      ],
+      correctId: 'unflag',
+      correctFeedback: '对啦！扫雷只给 100% 确定的雷插旗，把这面旗取消掉吧！',
+      wrongFeedback: '不确定的红旗会干扰计数哦，先取消它再重新推理！',
+    },
   };
 }
 
 function findL1Step(
   board: BoardState,
   constraints: FrontierConstraint[],
+  preferredAnchor?: number | null,
 ): ReasoningStep | null {
   const candidates: Array<{ constraint: FrontierConstraint; kind: 'all-safe' | 'all-mines'; score: number }> = [];
-  const anchor = board.lastActionIndex ?? Math.floor(board.cells.length / 2);
+  const anchor = preferredAnchor ?? board.lastActionIndex ?? Math.floor(board.cells.length / 2);
 
   for (const c of constraints) {
     if (c.remainingMines === 0 && c.unknowns.length > 0) {
@@ -180,14 +209,14 @@ function findL1Step(
       candidates.push({
         constraint: c,
         kind: 'all-safe',
-        score: c.unknowns.length * 10 + dist,
+        score: c.unknowns.length * 6 + dist * (preferredAnchor != null ? 8 : 1),
       });
     } else if (c.remainingMines === c.unknowns.length && c.remainingMines > 0) {
       const dist = manhattanDistance(c.clueIndex, anchor, board.cols);
       candidates.push({
         constraint: c,
         kind: 'all-mines',
-        score: c.unknowns.length * 10 + dist + 2,
+        score: c.unknowns.length * 6 + dist * (preferredAnchor != null ? 8 : 1) + 2,
       });
     }
   }
@@ -215,6 +244,25 @@ function findL1Step(
         `想一想：既然雷已经找齐了，剩下的 ${c.unknowns.length} 个未翻开格子还能藏雷吗？`,
       ],
       revealExplanation: `数字 ${c.clueNumber} 周围的 ${c.clueNumber} 颗雷已经全部标出，所以亮起绿圈的 ${c.unknowns.length} 个格子 100% 安全，放心翻开吧！`,
+      mathFormula: {
+        leftLabel: `数字 ${c.clueNumber}`,
+        leftTone: 'amber',
+        operator: '−',
+        rightLabel: `已插 ${c.flaggedCount} 旗`,
+        rightTone: 'muted',
+        resultLabel: `剩 0 雷 → 其余 ${c.unknowns.length} 格全安全`,
+        resultTone: 'safe',
+      },
+      quiz: {
+        question: `琥珀圈的 ${c.clueNumber} 周围已经找齐 ${c.flaggedCount} 颗雷了，亮起的这 ${c.unknowns.length} 格是？`,
+        options: [
+          { id: 'reveal', label: '⛏️ 全都安全，可以翻开' },
+          { id: 'flag', label: '🚩 全都是雷，需要插旗' },
+        ],
+        correctId: 'reveal',
+        correctFeedback: '推理完全正确！数字的雷已经找齐，剩下的格子 100% 安全，快去点开吧！',
+        wrongFeedback: `再数一数哦：数字 ${c.clueNumber} 周围最多只有 ${c.clueNumber} 颗雷，现在已经插满 ${c.flaggedCount} 面旗啦，所以剩下的格里一颗雷都没有！`,
+      },
     };
   }
 
@@ -234,14 +282,34 @@ function findL1Step(
       `想一想：剩下的格子数量和缺少的雷数一样多，它们里面一定是什么？`,
     ],
     revealExplanation: `数字 ${c.clueNumber} 还差 ${c.remainingMines} 颗雷，周边恰好只剩这 ${c.unknowns.length} 个格子，所以亮起红标的格子全部都是地雷，插上小红旗吧！`,
+    mathFormula: {
+      leftLabel: `还差 ${c.remainingMines} 颗雷`,
+      leftTone: 'amber',
+      operator: '=',
+      rightLabel: `周围只剩 ${c.unknowns.length} 格`,
+      rightTone: 'muted',
+      resultLabel: `这 ${c.unknowns.length} 格全都是雷`,
+      resultTone: 'mine',
+    },
+    quiz: {
+      question: `琥珀圈的 ${c.clueNumber} 还差 ${c.remainingMines} 颗雷，周围刚好只剩 ${c.unknowns.length} 格，它们一定是？`,
+      options: [
+        { id: 'flag', label: '🚩 全都是雷，快插小红旗' },
+        { id: 'reveal', label: '⛏️ 全都安全，可以翻开' },
+      ],
+      correctId: 'flag',
+      correctFeedback: '太厉害了！格子数刚好等于缺少的雷数，一格都不能少，快给它们插上小红旗吧！',
+      wrongFeedback: `想想看：如果少了一颗雷，数字 ${c.clueNumber} 周围就凑不够 ${c.clueNumber} 颗雷啦，所以剩下的每一格都必须是雷！`,
+    },
   };
 }
 
 function findL2Step(
   board: BoardState,
   constraints: FrontierConstraint[],
+  preferredAnchor?: number | null,
 ): ReasoningStep | null {
-  const anchor = board.lastActionIndex ?? Math.floor(board.cells.length / 2);
+  const anchor = preferredAnchor ?? board.lastActionIndex ?? Math.floor(board.cells.length / 2);
 
   interface PairCandidate {
     a: FrontierConstraint;
@@ -357,6 +425,25 @@ function findL2Step(
         `想一想：公共区已经把青蓝圈需要的雷凑满了，青蓝圈外面多出来的 ${best.diffB.length} 个格子还会有雷吗？`,
       ],
       revealExplanation: `琥珀圈的 ${best.a.clueNumber} 决定了虚线公共区里恰好有 ${best.a.remainingMines} 颗雷，正好满足青蓝圈 ${best.b.clueNumber} 的全部需求，因此青蓝圈多出来的 ${best.diffB.length} 个绿圈格一定安全！`,
+      mathFormula: {
+        leftLabel: `青蓝 ${best.b.clueNumber}（差 ${best.b.remainingMines} 雷）`,
+        leftTone: 'teal',
+        operator: '−',
+        rightLabel: `公共区 ${best.a.remainingMines} 雷`,
+        rightTone: 'amber',
+        resultLabel: `多出的 ${best.diffB.length} 格剩 0 雷（全安全）`,
+        resultTone: 'safe',
+      },
+      quiz: {
+        question: `公共区已经装满 ${best.a.remainingMines} 颗雷了，青蓝圈多出来的 ${best.diffB.length} 个独有格是？`,
+        options: [
+          { id: 'reveal', label: '⛏️ 全都安全，可以翻开' },
+          { id: 'flag', label: '🚩 全都是雷，需要插旗' },
+        ],
+        correctId: 'reveal',
+        correctFeedback: '哇，你学会集合减法推理啦！公共区已经凑齐全部雷数，独有格 100% 安全！',
+        wrongFeedback: `用减法算一下：青蓝圈只要 ${best.b.remainingMines} 颗雷，公共区里已经占了 ${best.a.remainingMines} 颗，${best.b.remainingMines} − ${best.a.remainingMines} = 0，所以多出来的格子全安全！`,
+      },
     };
   }
 
@@ -378,6 +465,25 @@ function findL2Step(
         `想一想：独有格数量和还差的雷数正好相等，青蓝圈多出来的这些格子一定是什么？`,
       ],
       revealExplanation: `公共区里有 ${best.a.remainingMines} 颗雷，所以青蓝圈 ${best.b.clueNumber} 独有的 ${best.diffB.length} 个格里必须装下剩下的 ${needed} 颗雷——亮起红标的格子全部必是地雷！`,
+      mathFormula: {
+        leftLabel: `青蓝 ${best.b.clueNumber}（差 ${best.b.remainingMines} 雷）`,
+        leftTone: 'teal',
+        operator: '−',
+        rightLabel: `公共区 ${best.a.remainingMines} 雷`,
+        rightTone: 'amber',
+        resultLabel: `独有 ${best.diffB.length} 格必有 ${needed} 雷`,
+        resultTone: 'mine',
+      },
+      quiz: {
+        question: `减掉公共区的 ${best.a.remainingMines} 颗雷，青蓝圈独有的 ${best.diffB.length} 格还差 ${needed} 颗雷，它们一定是？`,
+        options: [
+          { id: 'flag', label: '🚩 全都是雷，插上小红旗' },
+          { id: 'reveal', label: '⛏️ 全都安全，可以翻开' },
+        ],
+        correctId: 'flag',
+        correctFeedback: '超棒！1-2 对比减法一学就会！快给亮起红标的格子插上小红旗吧！',
+        wrongFeedback: `用减法算一算：${best.b.remainingMines} − ${best.a.remainingMines} = ${needed}，独有格刚好只有 ${best.diffB.length} 个，所以每一格都必须是雷！`,
+      },
     };
   }
 
@@ -398,6 +504,25 @@ function findL2Step(
       `想一想：青蓝圈独有的格子恰好只有 ${best.diffB.length} 个，它们是不是每一格都必有雷？`,
     ],
     revealExplanation: `公共区最多只能放 ${best.a.remainingMines} 颗雷，因此青蓝圈 ${best.b.clueNumber} 独有的 ${best.diffB.length} 个红标格必须全是雷（同时也说明琥珀圈独有的格全部安全）！`,
+    mathFormula: {
+      leftLabel: `青蓝 ${best.b.clueNumber}（差 ${best.b.remainingMines} 雷）`,
+      leftTone: 'teal',
+      operator: '−',
+      rightLabel: `公共区最多 ${best.a.remainingMines} 雷`,
+      rightTone: 'amber',
+      resultLabel: `独有 ${best.diffB.length} 格必有 ${needed} 雷`,
+      resultTone: 'mine',
+    },
+    quiz: {
+      question: `公共区最多装 ${best.a.remainingMines} 颗雷，青蓝圈独有的 ${best.diffB.length} 个格子一定是？`,
+      options: [
+        { id: 'flag', label: '🚩 全都是雷，插上小红旗' },
+        { id: 'reveal', label: '⛏️ 全都安全，可以翻开' },
+      ],
+      correctId: 'flag',
+      correctFeedback: '太强了！连重叠对比减法都被你轻松看破啦！',
+      wrongFeedback: `哪怕公共区塞满 ${best.a.remainingMines} 颗雷，青蓝圈还是少 ${needed} 颗雷，刚好塞满独有的 ${best.diffB.length} 格哦！`,
+    },
   };
 }
 
@@ -658,6 +783,25 @@ function findL3AndGlobalStep(
         `想一想：既然一颗雷都不剩了，剩下的 ${allUnknowns.length} 个未翻开格子会是什么？`,
       ],
       revealExplanation: `棋盘上所有的 ${board.totalMines} 颗地雷都已经标完，剩下的 ${allUnknowns.length} 个绿圈格子全部 100% 安全，直接翻开就能过关啦！`,
+      mathFormula: {
+        leftLabel: `总雷数 ${board.totalMines}`,
+        leftTone: 'amber',
+        operator: '−',
+        rightLabel: `已插 ${board.flaggedCount} 旗`,
+        rightTone: 'muted',
+        resultLabel: `剩 0 雷 → 其余 ${allUnknowns.length} 格全安全`,
+        resultTone: 'safe',
+      },
+      quiz: {
+        question: `顶部剩余雷数已经变成 0 啦，剩下的 ${allUnknowns.length} 个未翻开格子是？`,
+        options: [
+          { id: 'reveal', label: '⛏️ 全都安全，直接翻开过关' },
+          { id: 'flag', label: '🚩 里面还藏着地雷' },
+        ],
+        correctId: 'reveal',
+        correctFeedback: '全局数雷用得太漂亮了！快把剩下的安全格全翻开过关吧！',
+        wrongFeedback: '顶部剩余雷数已经归零，说明所有雷都插上小红旗啦，剩下的格子全都安全！',
+      },
     };
   }
 
@@ -678,6 +822,25 @@ function findL3AndGlobalStep(
         `想一想：剩下的格子数和剩余雷数完全一样，它们一定都是什么？`,
       ],
       revealExplanation: `全盘还差 ${remainingTotalMines} 颗雷，且只剩这 ${allUnknowns.length} 个未知格，所以亮起红标的格子全部都是地雷！`,
+      mathFormula: {
+        leftLabel: `全盘还剩 ${remainingTotalMines} 雷`,
+        leftTone: 'amber',
+        operator: '=',
+        rightLabel: `全盘只剩 ${allUnknowns.length} 格`,
+        rightTone: 'muted',
+        resultLabel: `全部都是地雷`,
+        resultTone: 'mine',
+      },
+      quiz: {
+        question: `全盘还剩 ${remainingTotalMines} 颗雷，且只剩 ${allUnknowns.length} 个格子，它们一定是？`,
+        options: [
+          { id: 'flag', label: '🚩 全都是雷，插上小红旗' },
+          { id: 'reveal', label: '⛏️ 全都安全' },
+        ],
+        correctId: 'flag',
+        correctFeedback: '太敏锐了！用总雷数直接锁定最后的地雷！',
+        wrongFeedback: `剩下 ${allUnknowns.length} 个格子刚好装下剩余的 ${remainingTotalMines} 颗雷，所以它们全都是雷哦！`,
+      },
     };
   }
 
@@ -839,22 +1002,22 @@ function findL3AndGlobalStep(
 
 export function findReasoningStep(
   board: BoardState,
-  options: { checkWrongFlags?: boolean } = {},
+  options: { checkWrongFlags?: boolean; preferredAnchor?: number | null } = {},
 ): ReasoningStep | null {
   if (board.status !== 'playing') return null;
 
   if (options.checkWrongFlags !== false) {
-    const wrongFlagStep = detectWrongFlagStep(board);
+    const wrongFlagStep = detectWrongFlagStep(board, options.preferredAnchor);
     if (wrongFlagStep) return wrongFlagStep;
   }
 
   const { constraints, allUnknowns, frontierUnknownSet } = collectFrontierConstraints(board);
   if (allUnknowns.length === 0) return null;
 
-  const l1 = findL1Step(board, constraints);
+  const l1 = findL1Step(board, constraints, options.preferredAnchor);
   if (l1) return l1;
 
-  const l2 = findL2Step(board, constraints);
+  const l2 = findL2Step(board, constraints, options.preferredAnchor);
   if (l2) return l2;
 
   return findL3AndGlobalStep(board, constraints, allUnknowns, frontierUnknownSet);

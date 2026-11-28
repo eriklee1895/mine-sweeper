@@ -20,6 +20,8 @@ interface CellTileProps {
   longPressMs: number;
   isNeighborFocused: boolean;
   isKeyboardFocused: boolean;
+  isSatisfied: boolean;
+  isOverFlagged: boolean;
   hintActive: boolean;
   hintRole: CellHintRole;
   isWrongFlagOnLoss: boolean;
@@ -39,6 +41,8 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
     longPressMs,
     isNeighborFocused,
     isKeyboardFocused,
+    isSatisfied,
+    isOverFlagged,
     hintActive,
     hintRole,
     isWrongFlagOnLoss,
@@ -226,7 +230,9 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         }
         className={`relative select-none flex items-center justify-center font-extrabold tabular-nums leading-none cursor-pointer focus:outline-none ${baseStateClass} ${
           isNeighborFocused ? 'tile-neighbor-focus' : ''
-        } ${isDimmed ? 'tile-dimmed' : ''} ${hintClass} ${
+        } ${isDimmed ? 'tile-dimmed' : ''} ${
+          !hintActive && isSatisfied ? 'tile-satisfied' : ''
+        } ${isOverFlagged ? 'tile-overflagged' : ''} ${hintClass} ${
           boardStatus === 'won' && cell.revealed ? 'tile-win-shimmer' : ''
         } ${isKeyboardFocused ? 'ring-2 ring-[var(--accent-amber)] ring-offset-1 ring-offset-[var(--bg-tray)]' : ''}`}
       >

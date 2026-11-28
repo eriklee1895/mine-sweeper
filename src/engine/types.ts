@@ -63,6 +63,29 @@ export type ReasoningTechnique =
   | 'coupled-constraints'
   | 'global-count';
 
+export interface MathFormulaHint {
+  leftLabel: string;
+  leftTone: 'amber' | 'teal';
+  operator: '−' | '=';
+  rightLabel: string;
+  rightTone: 'amber' | 'teal' | 'muted';
+  resultLabel: string;
+  resultTone: 'safe' | 'mine';
+}
+
+export interface ReasoningQuizOption {
+  id: 'reveal' | 'flag' | 'unflag';
+  label: string;
+}
+
+export interface ReasoningQuiz {
+  question: string;
+  options: [ReasoningQuizOption, ReasoningQuizOption];
+  correctId: 'reveal' | 'flag' | 'unflag';
+  correctFeedback: string;
+  wrongFeedback: string;
+}
+
 export interface ReasoningStep {
   level: ReasoningLevel;
   technique: ReasoningTechnique;
@@ -75,6 +98,22 @@ export interface ReasoningStep {
   targetCells: number[];
   guideSteps: [string, string, string];
   revealExplanation: string;
+  mathFormula?: MathFormulaHint;
+  quiz?: ReasoningQuiz;
+}
+
+export interface PuzzleDefinition {
+  id: string;
+  order: number;
+  title: string;
+  skillBadge: string;
+  level: ReasoningLevel;
+  goalSummary: string;
+  cols: number;
+  rows: number;
+  mines: number[];
+  initialRevealed: number[];
+  initialFlags?: number[];
 }
 
 export type HintStage = 'idle' | 'clue' | 'reveal';
@@ -114,4 +153,5 @@ export interface PersistedData {
   settings: PersistedSettings;
   stats: Record<DifficultyId, DifficultyStats>;
   coachTechniques: CoachTechniqueCounts;
+  completedPuzzles: string[];
 }

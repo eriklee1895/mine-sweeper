@@ -5,6 +5,7 @@ import { ActionDock } from './components/ActionDock';
 import { BoardViewport } from './components/BoardViewport';
 import { CustomDifficultyModal } from './components/CustomDifficultyModal';
 import { GuideModal } from './components/GuideModal';
+import { PuzzleModal } from './components/PuzzleModal';
 import { ReasoningCoachBar } from './components/ReasoningCoachBar';
 import { SettingsModal } from './components/SettingsModal';
 import { StatsModal } from './components/StatsModal';
@@ -22,13 +23,14 @@ export const App: React.FC = () => {
   const clearHint = useGameStore((s) => s.clearHint);
   const newGame = useGameStore((s) => s.newGame);
 
+  const [dojoOpen, setDojoOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
-  const anyModalOpen = guideOpen || statsOpen || settingsOpen || customOpen;
+  const anyModalOpen = dojoOpen || guideOpen || statsOpen || settingsOpen || customOpen;
 
   // Sync theme token attribute & browser theme-color
   useEffect(() => {
@@ -53,6 +55,7 @@ export const App: React.FC = () => {
 
       if (e.key === 'Escape') {
         if (anyModalOpen) {
+          setDojoOpen(false);
           setGuideOpen(false);
           setStatsOpen(false);
           setSettingsOpen(false);
@@ -142,6 +145,7 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-full flex flex-col justify-between">
       <TopBar
+        onOpenDojo={() => setDojoOpen(true)}
         onOpenGuide={() => setGuideOpen(true)}
         onOpenStats={() => setStatsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -177,13 +181,14 @@ export const App: React.FC = () => {
           focusedIndex={focusedIndex}
           onChangeFocusedIndex={setFocusedIndex}
         />
-        <ReasoningCoachBar />
+        <ReasoningCoachBar onOpenDojo={() => setDojoOpen(true)} />
       </main>
 
       {/* Tactile Bottom Control Dock */}
       <ActionDock />
 
       {/* Modals */}
+      <PuzzleModal open={dojoOpen} onClose={() => setDojoOpen(false)} />
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       <StatsModal open={statsOpen} onClose={() => setStatsOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />

@@ -11,6 +11,7 @@ import {
 } from '../engine/board';
 import { compute3BVPerSecond, computeIOE } from '../engine/metrics';
 import { clampCustomConfig, DIFFICULTY_ORDER, resolveDifficultyConfig } from '../engine/presets';
+import { createPuzzleBoard, REASONING_PUZZLES } from '../engine/puzzles';
 import { findReasoningStep } from '../engine/solver';
 import type {
   ActiveHint,
@@ -45,6 +46,8 @@ interface GameStoreState {
   settings: PersistedSettings;
   stats: Record<DifficultyId, DifficultyStats>;
   coachTechniques: CoachTechniqueCounts;
+  completedPuzzles: string[];
+  activePuzzleId: string | null;
   board: BoardState;
   touchMode: TouchActionMode;
   elapsedMs: number;
@@ -61,6 +64,8 @@ interface GameStoreState {
   lastGameSummary: LastGameSummary | null;
 
   newGame: (overrideDifficultyId?: DifficultyId) => void;
+  startPuzzle: (puzzleId: string) => void;
+  exitPuzzle: () => void;
   setDifficulty: (difficultyId: DifficultyId) => void;
   setCustomConfig: (config: CustomDifficultyValues) => void;
   handleReveal: (index: number) => Promise<void>;
@@ -68,7 +73,7 @@ interface GameStoreState {
   handleChord: (index: number) => void;
   undoMineHit: (triggerHintAfter?: boolean) => void;
   revealAllOnLoss: () => void;
-  requestHint: () => void;
+  requestHint: (preferredAnchor?: number | null) => void;
   clearHint: () => void;
   setTouchMode: (mode: TouchActionMode) => void;
   updateSettings: (partial: Partial<PersistedSettings>) => void;
@@ -103,12 +108,15 @@ function getCurrentElapsedMs(): number {
   return timerAccumulatedMs + Math.max(0, performance.now() - timerAnchorMs);
 }
 
-function persistSnapshot(state: Pick<GameStoreState, 'settings' | 'stats' | 'coachTechniques'>) {
+function persistSnapshot(
+  state: Pick<GameStoreState, 'settings' | 'stats' | 'coachTechniques' | 'completedPuzzles'>,
+) {
   savePersistedData({
     version: 1,
     settings: state.settings,
     stats: state.stats,
     coachTechniques: state.coachTechniques,
+    completedPuzzles: state.completedPuzzles,
   });
 }
 
@@ -136,6 +144,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
   const recordLossIfUnrecorded = () => {
     const state = get();
+    if (state.activePuzzleId !== null) return;
     if (state.roundRecorded || state.board.status !== 'lost') return;
     const diffId = state.settings.difficultyId;
     const cur = state.stats[diffId];
@@ -152,15 +161,48 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       settings: state.settings,
       stats: nextStats,
       coachTechniques: state.coachTechniques,
+      completedPuzzles: state.completedPuzzles,
     });
   };
 
   const recordWin = (board: BoardState, finalElapsedMs: number, clicks: number) => {
     const state = get();
-    const diffId = state.settings.difficultyId;
-    const cur = state.stats[diffId];
     const assisted = state.usedHint || state.usedUndo;
     const independent = !assisted;
+
+    if (state.activePuzzleId !== null) {
+      const alreadyDone = state.completedPuzzles.includes(state.activePuzzleId);
+      const nextCompleted = alreadyDone
+        ? state.completedPuzzles
+        : [...state.completedPuzzles, state.activePuzzleId];
+      const summary: LastGameSummary = {
+        threeBV: board.threeBV,
+        threeBVs: compute3BVPerSecond(board.threeBV, finalElapsedMs),
+        ioe: computeIOE(board.threeBV, clicks),
+        elapsedMs: finalElapsedMs,
+        isNewPB: false,
+        independent,
+        usedHint: state.usedHint,
+        usedUndo: state.usedUndo,
+      };
+      set({
+        completedPuzzles: nextCompleted,
+        roundRecorded: true,
+        lastGameSummary: summary,
+      });
+      if (!alreadyDone) {
+        persistSnapshot({
+          settings: state.settings,
+          stats: state.stats,
+          coachTechniques: state.coachTechniques,
+          completedPuzzles: nextCompleted,
+        });
+      }
+      return;
+    }
+
+    const diffId = state.settings.difficultyId;
+    const cur = state.stats[diffId];
     const threeBVs = compute3BVPerSecond(board.threeBV, finalElapsedMs);
     const ioe = computeIOE(board.threeBV, clicks);
 
@@ -205,6 +247,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       settings: state.settings,
       stats: nextStats,
       coachTechniques: state.coachTechniques,
+      completedPuzzles: state.completedPuzzles,
     });
   };
 
@@ -212,6 +255,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     settings: initialPersisted.settings,
     stats: initialPersisted.stats,
     coachTechniques: initialPersisted.coachTechniques,
+    completedPuzzles: initialPersisted.completedPuzzles,
+    activePuzzleId: null,
     board: createEmptyBoard(initialConfig.cols, initialConfig.rows, initialConfig.mines),
     touchMode: 'reveal',
     elapsedMs: 0,
@@ -245,6 +290,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
       set({
         settings: nextSettings,
+        activePuzzleId: null,
         board: createEmptyBoard(cfg.cols, cfg.rows, cfg.mines),
         effectiveClicks: 0,
         usedHint: false,
@@ -265,8 +311,39 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           settings: latest.settings,
           stats: latest.stats,
           coachTechniques: latest.coachTechniques,
+          completedPuzzles: latest.completedPuzzles,
         });
       }
+    },
+
+    startPuzzle: (puzzleId) => {
+      const puzzle = REASONING_PUZZLES.find((p) => p.id === puzzleId);
+      if (!puzzle) return;
+
+      generationRequestCounter++;
+      resetTimer();
+      const puzzleBoard = createPuzzleBoard(puzzle);
+
+      set({
+        activePuzzleId: puzzle.id,
+        board: puzzleBoard,
+        effectiveClicks: 0,
+        usedHint: false,
+        usedUndo: false,
+        preMineSnapshot: null,
+        mineFullRevealed: false,
+        roundRecorded: false,
+        activeHint: null,
+        hintFeedbackMessage: null,
+        noticeToast: null,
+        generationSlow: false,
+        lastGameSummary: null,
+      });
+      startTimer();
+    },
+
+    exitPuzzle: () => {
+      get().newGame();
     },
 
     setDifficulty: (difficultyId) => {
@@ -286,6 +363,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         settings: nextSettings,
         stats: state.stats,
         coachTechniques: state.coachTechniques,
+        completedPuzzles: state.completedPuzzles,
       });
       get().newGame('custom');
     },
@@ -515,6 +593,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         return;
       }
 
+      const explodedAnchor = state.board.explodedIndex;
       soundEngine.playUndo();
       set({
         board: state.preMineSnapshot,
@@ -526,7 +605,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       startTimer();
 
       if (triggerHintAfter) {
-        get().requestHint();
+        get().requestHint(explodedAnchor);
       }
     },
 
@@ -542,12 +621,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       recordLossIfUnrecorded();
     },
 
-    requestHint: () => {
+    requestHint: (preferredAnchor = null) => {
       const state = get();
       if (state.board.status !== 'playing') return;
 
       // Step 2: Reveal conclusion of currently active clue
-      if (state.activeHint && state.activeHint.stage === 'clue') {
+      if (state.activeHint && state.activeHint.stage === 'clue' && preferredAnchor === null) {
         soundEngine.playHint();
         set({
           activeHint: {
@@ -559,12 +638,15 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
 
       // Already revealed: keep visible
-      if (state.activeHint && state.activeHint.stage === 'reveal') {
+      if (state.activeHint && state.activeHint.stage === 'reveal' && preferredAnchor === null) {
         return;
       }
 
       // Step 1: Analyze board and show thinking clue without spoiling answer
-      const step = findReasoningStep(state.board, { checkWrongFlags: true });
+      const step = findReasoningStep(state.board, {
+        checkWrongFlags: true,
+        preferredAnchor,
+      });
       if (!step) {
         set({
           hintFeedbackMessage:
@@ -596,6 +678,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           settings: latest.settings,
           stats: latest.stats,
           coachTechniques: latest.coachTechniques,
+          completedPuzzles: latest.completedPuzzles,
         });
       }
     },
@@ -626,6 +709,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         settings: nextSettings,
         stats: state.stats,
         coachTechniques: state.coachTechniques,
+        completedPuzzles: state.completedPuzzles,
       });
 
       if (modeChanged && state.board.status === 'idle') {
@@ -648,6 +732,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         settings: state.settings,
         stats: freshStats,
         coachTechniques: freshCoach,
+        completedPuzzles: state.completedPuzzles,
       });
     },
 

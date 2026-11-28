@@ -54,6 +54,7 @@ export function createDefaultPersistedData(): PersistedData {
     settings: createDefaultSettings(),
     stats,
     coachTechniques: createEmptyCoachTechniques(),
+    completedPuzzles: [],
   };
 }
 
@@ -121,11 +122,16 @@ export function loadPersistedData(): PersistedData {
       'global-count': Number(ct['global-count']) || 0,
     };
 
+    const completedPuzzles = Array.isArray(parsed.completedPuzzles)
+      ? parsed.completedPuzzles.filter((id): id is string => typeof id === 'string')
+      : [];
+
     return {
       version: 1,
       settings,
       stats,
       coachTechniques,
+      completedPuzzles,
     };
   } catch {
     return defaults;

@@ -2,6 +2,8 @@ import React from 'react';
 import {
   BarChart3,
   BookOpen,
+  Clock,
+  GraduationCap,
   Moon,
   RotateCcw,
   SlidersHorizontal,
@@ -11,11 +13,13 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from '../../engine/presets';
+import { REASONING_PUZZLES } from '../../engine/puzzles';
 import type { DifficultyId } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
-import { CeramicFlagIcon } from './Icons';
+import { CeramicFlagIcon, CeramicMineIcon } from './Icons';
 
 interface TopBarProps {
+  onOpenDojo: () => void;
   onOpenGuide: () => void;
   onOpenStats: () => void;
   onOpenSettings: () => void;
@@ -30,6 +34,7 @@ function formatTimer(ms: number): string {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
+  onOpenDojo,
   onOpenGuide,
   onOpenStats,
   onOpenSettings,
@@ -37,15 +42,19 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const settings = useGameStore((s) => s.settings);
   const board = useGameStore((s) => s.board);
+  const activePuzzleId = useGameStore((s) => s.activePuzzleId);
+  const completedPuzzles = useGameStore((s) => s.completedPuzzles);
   const elapsedMs = useGameStore((s) => s.elapsedMs);
   const usedHint = useGameStore((s) => s.usedHint);
   const usedUndo = useGameStore((s) => s.usedUndo);
   const generationSlow = useGameStore((s) => s.generationSlow);
   const setDifficulty = useGameStore((s) => s.setDifficulty);
   const newGame = useGameStore((s) => s.newGame);
+  const startPuzzle = useGameStore((s) => s.startPuzzle);
   const updateSettings = useGameStore((s) => s.updateSettings);
 
   const remainingMines = board.totalMines - board.flaggedCount;
+  const dojoDoneCount = REASONING_PUZZLES.filter((p) => completedPuzzles.includes(p.id)).length;
 
   const handleSelectDifficulty = (id: DifficultyId) => {
     if (id === 'custom') {
@@ -145,6 +154,25 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="order-2 sm:order-3 flex items-center gap-1.5">
           <button
             type="button"
+            onClick={onOpenDojo}
+            className="ceramic-btn h-9 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+            style={{
+              color: activePuzzleId ? 'var(--accent-safe)' : 'var(--accent-teal)',
+              borderColor: activePuzzleId ? 'var(--accent-safe)' : undefined,
+            }}
+            title="推理道馆：30 秒专练核心逻辑招式"
+          >
+            <GraduationCap className="w-4 h-4" />
+            <span>道馆</span>
+            {dojoDoneCount > 0 && (
+              <span className="hidden md:inline text-[10px] font-bold tabular-nums opacity-80">
+                {dojoDoneCount}/{REASONING_PUZZLES.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenGuide}
             className="ceramic-btn h-9 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
             style={{ color: 'var(--accent-amber)' }}
@@ -211,31 +239,116 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Row 2: Ceramic HUD Strip */}
-      <div className="ceramic-card rounded-2xl px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-3">
-        {/* Remaining Mines */}
-        <div className="flex items-center gap-2 min-w-[84px]">
-          <CeramicFlagIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-          <div className="flex flex-col">
-            <span className="text-[10px] leading-none" style={{ color: 'var(--text-muted)' }}>
-              剩余雷数
-            </span>
-            <span
-              className="text-base sm:text-lg font-bold tabular-nums leading-tight"
+      <div className="ceramic-card rounded-2xl px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
+        {/* Prominent Remaining Mines Counter Badge */}
+        {(() => {
+          const isAllFlagged = remainingMines === 0 && board.totalMines > 0;
+          const isOverFlagged = remainingMines < 0;
+          const progressPct =
+            board.totalMines > 0
+              ? Math.min(100, Math.max(0, (board.flaggedCount / board.totalMines) * 100))
+              : 0;
+
+          const accentColor = isAllFlagged
+            ? 'var(--accent-safe)'
+            : 'var(--accent-mine)';
+          const badgeBg = isAllFlagged
+            ? 'var(--accent-safe-soft)'
+            : 'var(--accent-mine-soft)';
+
+          return (
+            <div
+              aria-live="polite"
+              aria-label={`剩余雷数 ${remainingMines} 颗，共 ${board.totalMines} 颗`}
+              className="flex items-center gap-2.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl transition-colors"
               style={{
-                color: remainingMines < 0 ? 'var(--accent-mine)' : 'var(--text-primary)',
+                backgroundColor: badgeBg,
+                border: `1.5px solid ${isOverFlagged ? 'var(--accent-mine)' : 'transparent'}`,
               }}
             >
-              {remainingMines}
-            </span>
-          </div>
-        </div>
+              <div
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 shadow-xs"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <CeramicMineIcon className="w-6 h-6 sm:w-7 sm:h-7" />
+              </div>
+
+              <div className="flex flex-col min-w-[78px] sm:min-w-[104px]">
+                <div className="flex items-baseline gap-1.5 leading-none">
+                  <span
+                    className="text-[11px] font-bold tracking-tight"
+                    style={{ color: accentColor }}
+                  >
+                    {isOverFlagged ? '红旗插多啦' : '剩余雷数'}
+                  </span>
+                  <span
+                    className="hidden sm:inline text-[10px] font-semibold tabular-nums"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    / {board.totalMines}
+                  </span>
+                </div>
+
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span
+                    key={remainingMines}
+                    className="counter-pop inline-block text-2xl sm:text-[28px] font-black tabular-nums leading-none"
+                    style={{ color: accentColor }}
+                  >
+                    {remainingMines}
+                  </span>
+                  {isAllFlagged ? (
+                    <span
+                      className="text-[11px] font-bold leading-none"
+                      style={{ color: 'var(--accent-safe)' }}
+                    >
+                      已标齐 ✓
+                    </span>
+                  ) : isOverFlagged ? (
+                    <span
+                      className="text-[11px] font-bold leading-none"
+                      style={{ color: 'var(--accent-mine)' }}
+                    >
+                      多 {Math.abs(remainingMines)} 旗
+                    </span>
+                  ) : (
+                    <span
+                      className="text-[11px] font-semibold leading-none"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      颗
+                    </span>
+                  )}
+                </div>
+
+                {/* Subtle progress bar showing flagged ratio */}
+                <div
+                  className="w-full h-1 rounded-full overflow-hidden mt-1.5"
+                  style={{ backgroundColor: 'var(--bg-surface)' }}
+                  aria-hidden="true"
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-200"
+                    style={{
+                      width: `${progressPct}%`,
+                      backgroundColor: accentColor,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Center Status / Restart */}
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => newGame()}
-            className="ceramic-btn px-3.5 sm:px-4 h-9 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
+            onClick={() => (activePuzzleId ? startPuzzle(activePuzzleId) : newGame())}
+            className="ceramic-btn px-3 sm:px-4 h-10 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
             title="重新开始一局 (快捷键 R)"
           >
             <RotateCcw
@@ -262,7 +375,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {(usedHint || usedUndo) && board.status === 'playing' && (
             <span
-              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium"
+              className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold"
               style={{
                 backgroundColor: 'var(--accent-amber-soft)',
                 color: 'var(--accent-amber)',
@@ -273,13 +386,23 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {/* Timer */}
-        <div className="flex items-center justify-end gap-2 min-w-[84px] text-right">
+        {/* Balanced Timer Capsule */}
+        <div
+          className="flex items-center gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl"
+          style={{
+            backgroundColor: 'var(--bg-tray)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <Clock
+            className="w-4 h-4 hidden sm:block shrink-0"
+            style={{ color: 'var(--text-muted)' }}
+          />
           <div className="flex flex-col items-end">
-            <span className="text-[10px] leading-none" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[10px] font-semibold leading-none" style={{ color: 'var(--text-muted)' }}>
               思考用时
             </span>
-            <span className="text-base sm:text-lg font-bold tabular-nums leading-tight">
+            <span className="text-lg sm:text-xl font-extrabold tabular-nums leading-tight mt-0.5">
               {formatTimer(elapsedMs)}
             </span>
           </div>
