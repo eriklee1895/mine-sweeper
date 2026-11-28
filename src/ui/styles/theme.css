@@ -1,0 +1,427 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #f5f2eb;
+  --bg-surface: #fbf9f4;
+  --bg-surface-hover: #f2ede3;
+  --bg-tray: #e7e1d4;
+  --border-subtle: #dcd4c5;
+  --border-strong: #c8beac;
+
+  --tile-face: #fcf9f2;
+  --tile-face-hover: #fffdf9;
+  --tile-highlight: #ffffff;
+  --tile-edge: #cfc6b5;
+  --tile-shadow: rgba(70, 56, 36, 0.11);
+  --tile-revealed: #ede8dc;
+  --tile-revealed-border: rgba(132, 118, 96, 0.16);
+  --tile-neighbor-bg: rgba(217, 119, 54, 0.12);
+  --tile-neighbor-ring: rgba(217, 119, 54, 0.42);
+
+  --text-primary: #2e2a25;
+  --text-secondary: #5e564c;
+  --text-muted: #847b6f;
+
+  --accent-amber: #d97736;
+  --accent-amber-soft: rgba(217, 119, 54, 0.14);
+  --accent-teal: #2b8686;
+  --accent-teal-soft: rgba(43, 134, 134, 0.14);
+  --accent-safe: #2d8f5b;
+  --accent-safe-soft: rgba(45, 143, 91, 0.15);
+  --accent-mine: #c85546;
+  --accent-mine-soft: rgba(200, 85, 70, 0.15);
+
+  --num-1: #2b6cb0;
+  --num-2: #2f7d4e;
+  --num-3: #c4493d;
+  --num-4: #4a4e91;
+  --num-5: #9c4a22;
+  --num-6: #1f7a82;
+  --num-7: #3a3835;
+  --num-8: #6f6b65;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #16181d;
+  --bg-surface: #1e2128;
+  --bg-surface-hover: #262a33;
+  --bg-tray: #101216;
+  --border-subtle: #2b303a;
+  --border-strong: #3d4452;
+
+  --tile-face: #272c36;
+  --tile-face-hover: #2f3542;
+  --tile-highlight: #3a4150;
+  --tile-edge: #15181e;
+  --tile-shadow: rgba(0, 0, 0, 0.42);
+  --tile-revealed: #1a1d24;
+  --tile-revealed-border: rgba(255, 255, 255, 0.06);
+  --tile-neighbor-bg: rgba(232, 146, 82, 0.14);
+  --tile-neighbor-ring: rgba(232, 146, 82, 0.45);
+
+  --text-primary: #ebe7df;
+  --text-secondary: #b9b3a9;
+  --text-muted: #847e75;
+
+  --accent-amber: #e89252;
+  --accent-amber-soft: rgba(232, 146, 82, 0.18);
+  --accent-teal: #49b3b3;
+  --accent-teal-soft: rgba(73, 179, 179, 0.18);
+  --accent-safe: #4cc282;
+  --accent-safe-soft: rgba(76, 194, 130, 0.18);
+  --accent-mine: #e06d5e;
+  --accent-mine-soft: rgba(224, 109, 94, 0.18);
+
+  --num-1: #68a8f5;
+  --num-2: #63c78c;
+  --num-3: #f07b6e;
+  --num-4: #9b9ef0;
+  --num-5: #e69d66;
+  --num-6: #5ec7cf;
+  --num-7: #d4cfc6;
+  --num-8: #9b968e;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family:
+    "SF Pro Rounded",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    ui-rounded,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+  overscroll-behavior: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recessed Ceramic Board Tray */
+.ceramic-tray {
+  background: var(--bg-tray);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    inset 0 2px 6px rgba(55, 44, 28, 0.09),
+    0 12px 32px rgba(45, 36, 22, 0.08);
+}
+
+[data-theme="dark"] .ceramic-tray {
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.45),
+    0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+/* Tactile Keycap Tile (Unrevealed) */
+.tile-unrevealed {
+  background: var(--tile-face);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    inset 0 1.5px 0 var(--tile-highlight),
+    0 2.5px 0 var(--tile-edge),
+    0 3.5px 6px var(--tile-shadow);
+  transform: translateY(0);
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease,
+    opacity 180ms ease,
+    filter 180ms ease;
+}
+
+@media (hover: hover) {
+  .tile-unrevealed:hover:not(:disabled) {
+    background: var(--tile-face-hover);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1.5px 0 var(--tile-highlight),
+      0 3.5px 0 var(--tile-edge),
+      0 6px 10px var(--tile-shadow);
+  }
+}
+
+.tile-unrevealed:active:not(:disabled),
+.tile-unrevealed.tile-pressed {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1px 0 var(--tile-highlight),
+    0 0.5px 0 var(--tile-edge),
+    0 1px 2px var(--tile-shadow);
+}
+
+/* Revealed Recessed Tile */
+.tile-revealed {
+  background: var(--tile-revealed);
+  border: 1px solid var(--tile-revealed-border);
+  box-shadow: inset 0 1px 2px rgba(55, 44, 28, 0.05);
+  animation: ceramic-reveal 210ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--ripple-delay, 0ms);
+  transition:
+    background-color 150ms ease,
+    opacity 180ms ease,
+    filter 180ms ease;
+}
+
+[data-theme="dark"] .tile-revealed {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+@keyframes ceramic-reveal {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Flag pop animation */
+.flag-pop {
+  animation: flag-spring 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes flag-spring {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Gentle non-scary mine hit feedback */
+.tile-exploded {
+  background: var(--accent-mine-soft);
+  border: 1.5px solid var(--accent-mine);
+  animation: mine-gentle-shake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes mine-gentle-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  45% {
+    transform: translateX(3px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+  88% {
+    transform: translateX(1.5px);
+  }
+}
+
+/* 3x3 Neighborhood spatial guide */
+.tile-neighbor-focus {
+  background: var(--tile-neighbor-bg) !important;
+  box-shadow:
+    inset 0 0 0 1.5px var(--tile-neighbor-ring),
+    0 2px 0 var(--tile-edge) !important;
+}
+
+.tile-revealed.tile-neighbor-focus {
+  box-shadow: inset 0 0 0 1.5px var(--tile-neighbor-ring) !important;
+}
+
+/* Reasoning Coach Highlight Choreography */
+.board-hint-active .tile-dimmed {
+  opacity: 0.36;
+  filter: saturate(0.55);
+}
+
+.tile-hint-primary {
+  position: relative;
+  z-index: 4;
+  box-shadow:
+    0 0 0 2.5px var(--accent-amber),
+    0 0 0 5px var(--accent-amber-soft) !important;
+  animation: coach-ring-pulse 1.8s ease-in-out infinite;
+}
+
+.tile-hint-secondary {
+  position: relative;
+  z-index: 4;
+  box-shadow:
+    0 0 0 2.5px var(--accent-teal),
+    0 0 0 5px var(--accent-teal-soft) !important;
+  animation: coach-ring-pulse 1.8s ease-in-out infinite 260ms;
+}
+
+.tile-hint-shared {
+  position: relative;
+  z-index: 3;
+  outline: 2px dashed var(--accent-amber);
+  outline-offset: -3px;
+}
+
+.tile-hint-focus {
+  position: relative;
+  z-index: 2;
+  box-shadow:
+    inset 0 1.5px 0 var(--tile-highlight),
+    0 0 0 2px var(--accent-amber-soft),
+    0 2.5px 0 var(--tile-edge) !important;
+}
+
+.tile-hint-target-safe {
+  position: relative;
+  z-index: 5;
+  background: var(--accent-safe-soft) !important;
+  box-shadow:
+    0 0 0 2.5px var(--accent-safe),
+    0 0 0 5px var(--accent-safe-soft) !important;
+  animation: coach-target-pulse 1.35s ease-in-out infinite;
+}
+
+.tile-hint-target-mine {
+  position: relative;
+  z-index: 5;
+  background: var(--accent-mine-soft) !important;
+  box-shadow:
+    0 0 0 2.5px var(--accent-mine),
+    0 0 0 5px var(--accent-mine-soft) !important;
+  animation: coach-target-pulse 1.35s ease-in-out infinite;
+}
+
+.tile-hint-target-unflag {
+  position: relative;
+  z-index: 5;
+  outline: 2.5px dashed var(--accent-mine);
+  outline-offset: -2px;
+  box-shadow: 0 0 0 5px var(--accent-mine-soft) !important;
+}
+
+@keyframes coach-ring-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes coach-target-pulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-1px) scale(1.04);
+  }
+}
+
+/* Win warm shimmer wave */
+.tile-win-shimmer {
+  animation: win-wave 650ms ease-out var(--win-delay, 0ms) 1;
+}
+
+@keyframes win-wave {
+  0% {
+    background: var(--tile-revealed);
+  }
+  45% {
+    background: var(--accent-safe-soft);
+  }
+  100% {
+    background: var(--tile-revealed);
+  }
+}
+
+/* Long press radial progress ring */
+@keyframes long-press-ring {
+  from {
+    stroke-dashoffset: 88;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.long-press-progress {
+  stroke-dasharray: 88;
+  stroke-dashoffset: 88;
+  animation: long-press-ring var(--lp-ms, 320ms) linear forwards;
+}
+
+/* Number Colors */
+.num-1 { color: var(--num-1); }
+.num-2 { color: var(--num-2); }
+.num-3 { color: var(--num-3); }
+.num-4 { color: var(--num-4); }
+.num-5 { color: var(--num-5); }
+.num-6 { color: var(--num-6); }
+.num-7 { color: var(--num-7); }
+.num-8 { color: var(--num-8); }
+
+/* Tactile Buttons & Cards */
+.ceramic-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 4px 16px rgba(45, 36, 22, 0.06);
+}
+
+[data-theme="dark"] .ceramic-card {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+}
+
+.ceramic-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    inset 0 1px 0 var(--tile-highlight),
+    0 2px 0 var(--tile-edge);
+  transition:
+    transform 100ms ease,
+    box-shadow 100ms ease,
+    background-color 140ms ease;
+}
+
+.ceramic-btn:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+}
+
+.ceramic-btn:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow: 0 0.5px 0 var(--tile-edge);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

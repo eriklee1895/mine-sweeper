@@ -1,0 +1,101 @@
+import React from 'react';
+import { Eye, Lightbulb, Pickaxe } from 'lucide-react';
+import { useGameStore } from '../../state/useGameStore';
+import { CeramicFlagIcon } from './Icons';
+
+export const ActionDock: React.FC = () => {
+  const boardStatus = useGameStore((s) => s.board.status);
+  const touchMode = useGameStore((s) => s.touchMode);
+  const activeHint = useGameStore((s) => s.activeHint);
+  const setTouchMode = useGameStore((s) => s.setTouchMode);
+  const requestHint = useGameStore((s) => s.requestHint);
+
+  const canHint = boardStatus === 'playing';
+  const isClueShowing = activeHint?.stage === 'clue';
+
+  return (
+    <div className="w-full max-w-2xl mx-auto px-3 sm:px-6 pb-4 flex flex-col items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        {/* Tactile Reveal <-> Flag Pill Switch */}
+        <div
+          role="group"
+          aria-label="点击操作模式切换"
+          className="inline-flex items-center p-1 rounded-2xl"
+          style={{
+            backgroundColor: 'var(--bg-tray)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setTouchMode('reveal')}
+            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
+              touchMode === 'reveal' ? 'ceramic-btn' : ''
+            }`}
+            style={{
+              color: touchMode === 'reveal' ? 'var(--text-primary)' : 'var(--text-muted)',
+            }}
+          >
+            <Pickaxe className="w-4 h-4" />
+            <span>翻开</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTouchMode('flag')}
+            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
+              touchMode === 'flag' ? 'ceramic-btn' : ''
+            }`}
+            style={{
+              color: touchMode === 'flag' ? 'var(--accent-mine)' : 'var(--text-muted)',
+            }}
+          >
+            <CeramicFlagIcon className="w-5 h-5" />
+            <span>插旗</span>
+          </button>
+        </div>
+
+        {/* Progressive Reasoning Coach Trigger */}
+        <button
+          type="button"
+          disabled={!canHint}
+          onClick={requestHint}
+          title="快捷键 H：先看推理线索，再按一次看推导结论"
+          className="h-[44px] px-4 sm:px-5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow-sm"
+          style={{
+            backgroundColor: isClueShowing
+              ? 'var(--accent-amber)'
+              : 'var(--bg-surface)',
+            color: isClueShowing ? '#ffffff' : 'var(--accent-amber)',
+            border: '1px solid var(--accent-amber)',
+            boxShadow: isClueShowing
+              ? '0 4px 12px var(--accent-amber-soft)'
+              : '0 2px 0 var(--tile-edge)',
+          }}
+        >
+          {isClueShowing ? (
+            <>
+              <Eye className="w-4 h-4" />
+              <span>看推导结论</span>
+            </>
+          ) : (
+            <>
+              <Lightbulb className="w-4 h-4" />
+              <span>推理提示</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Subtle ergonomic helper caption */}
+      <p
+        className="text-[11px] text-center leading-relaxed"
+        style={{ color: 'var(--text-muted)' }}
+      >
+        {boardStatus === 'idle'
+          ? '点击任意一块瓷砖开始——第一下保证安全并打开大片空白'
+          : '点击已标满红旗的数字可一键快开 · 悬停数字可亮起 3×3 九宫格 · 触屏长按可快速插旗'}
+      </p>
+    </div>
+  );
+};

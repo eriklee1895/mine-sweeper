@@ -1,0 +1,658 @@
+import { create } from 'zustand';
+import { soundEngine } from '../audio/soundEngine';
+import {
+  chordCell,
+  cloneBoard,
+  createEmptyBoard,
+  populateBoardWithMines,
+  revealAllMinesOnLoss,
+  revealCell,
+  toggleMark,
+} from '../engine/board';
+import { compute3BVPerSecond, computeIOE } from '../engine/metrics';
+import { clampCustomConfig, DIFFICULTY_ORDER, resolveDifficultyConfig } from '../engine/presets';
+import { findReasoningStep } from '../engine/solver';
+import type {
+  ActiveHint,
+  BoardState,
+  CoachTechniqueCounts,
+  CustomDifficultyValues,
+  DifficultyId,
+  DifficultyStats,
+  PersistedSettings,
+  TouchActionMode,
+} from '../engine/types';
+import {
+  createEmptyCoachTechniques,
+  createEmptyDifficultyStats,
+  loadPersistedData,
+  savePersistedData,
+} from '../storage/persistence';
+import { generatorClient } from '../workers/generatorClient';
+
+export interface LastGameSummary {
+  threeBV: number;
+  threeBVs: number;
+  ioe: number;
+  elapsedMs: number;
+  isNewPB: boolean;
+  independent: boolean;
+  usedHint: boolean;
+  usedUndo: boolean;
+}
+
+interface GameStoreState {
+  settings: PersistedSettings;
+  stats: Record<DifficultyId, DifficultyStats>;
+  coachTechniques: CoachTechniqueCounts;
+  board: BoardState;
+  touchMode: TouchActionMode;
+  elapsedMs: number;
+  effectiveClicks: number;
+  usedHint: boolean;
+  usedUndo: boolean;
+  preMineSnapshot: BoardState | null;
+  mineFullRevealed: boolean;
+  roundRecorded: boolean;
+  activeHint: ActiveHint | null;
+  hintFeedbackMessage: string | null;
+  noticeToast: string | null;
+  generationSlow: boolean;
+  lastGameSummary: LastGameSummary | null;
+
+  newGame: (overrideDifficultyId?: DifficultyId) => void;
+  setDifficulty: (difficultyId: DifficultyId) => void;
+  setCustomConfig: (config: CustomDifficultyValues) => void;
+  handleReveal: (index: number) => Promise<void>;
+  handleToggleMark: (index: number) => void;
+  handleChord: (index: number) => void;
+  undoMineHit: (triggerHintAfter?: boolean) => void;
+  revealAllOnLoss: () => void;
+  requestHint: () => void;
+  clearHint: () => void;
+  setTouchMode: (mode: TouchActionMode) => void;
+  updateSettings: (partial: Partial<PersistedSettings>) => void;
+  resetStats: () => void;
+  dismissNotice: () => void;
+}
+
+const initialPersisted = loadPersistedData();
+soundEngine.setEnabled(initialPersisted.settings.soundEnabled);
+
+const initialConfig = resolveDifficultyConfig(
+  initialPersisted.settings.difficultyId,
+  initialPersisted.settings.customConfig,
+);
+
+let generationRequestCounter = 0;
+let timerIntervalId: ReturnType<typeof setInterval> | null = null;
+let timerAnchorMs = 0;
+let timerAccumulatedMs = 0;
+
+function stopTimer() {
+  if (timerIntervalId !== null) {
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+  }
+}
+
+function getCurrentElapsedMs(): number {
+  if (timerIntervalId === null) {
+    return timerAccumulatedMs;
+  }
+  return timerAccumulatedMs + Math.max(0, performance.now() - timerAnchorMs);
+}
+
+function persistSnapshot(state: Pick<GameStoreState, 'settings' | 'stats' | 'coachTechniques'>) {
+  savePersistedData({
+    version: 1,
+    settings: state.settings,
+    stats: state.stats,
+    coachTechniques: state.coachTechniques,
+  });
+}
+
+export const useGameStore = create<GameStoreState>((set, get) => {
+  const startTimer = () => {
+    stopTimer();
+    timerAnchorMs = performance.now();
+    timerIntervalId = setInterval(() => {
+      set({ elapsedMs: Math.floor(getCurrentElapsedMs()) });
+    }, 100);
+  };
+
+  const pauseTimer = () => {
+    timerAccumulatedMs = Math.floor(getCurrentElapsedMs());
+    stopTimer();
+    set({ elapsedMs: timerAccumulatedMs });
+  };
+
+  const resetTimer = () => {
+    stopTimer();
+    timerAccumulatedMs = 0;
+    timerAnchorMs = 0;
+    set({ elapsedMs: 0 });
+  };
+
+  const recordLossIfUnrecorded = () => {
+    const state = get();
+    if (state.roundRecorded || state.board.status !== 'lost') return;
+    const diffId = state.settings.difficultyId;
+    const cur = state.stats[diffId];
+    const nextStats: Record<DifficultyId, DifficultyStats> = {
+      ...state.stats,
+      [diffId]: {
+        ...cur,
+        gamesPlayed: cur.gamesPlayed + 1,
+        currentStreak: 0,
+      },
+    };
+    set({ stats: nextStats, roundRecorded: true });
+    persistSnapshot({
+      settings: state.settings,
+      stats: nextStats,
+      coachTechniques: state.coachTechniques,
+    });
+  };
+
+  const recordWin = (board: BoardState, finalElapsedMs: number, clicks: number) => {
+    const state = get();
+    const diffId = state.settings.difficultyId;
+    const cur = state.stats[diffId];
+    const assisted = state.usedHint || state.usedUndo;
+    const independent = !assisted;
+    const threeBVs = compute3BVPerSecond(board.threeBV, finalElapsedMs);
+    const ioe = computeIOE(board.threeBV, clicks);
+
+    const isNewPB =
+      independent && (cur.bestTimeMs === null || finalElapsedMs < cur.bestTimeMs);
+    const nextStreak = independent ? cur.currentStreak + 1 : cur.currentStreak;
+
+    const nextStats: Record<DifficultyId, DifficultyStats> = {
+      ...state.stats,
+      [diffId]: {
+        gamesPlayed: cur.gamesPlayed + 1,
+        totalWins: cur.totalWins + 1,
+        independentWins: cur.independentWins + (independent ? 1 : 0),
+        currentStreak: nextStreak,
+        bestStreak: Math.max(cur.bestStreak, nextStreak),
+        bestTimeMs: isNewPB ? finalElapsedMs : cur.bestTimeMs,
+        best3BVs:
+          independent && (cur.best3BVs === null || threeBVs > cur.best3BVs)
+            ? threeBVs
+            : cur.best3BVs,
+      },
+    };
+
+    const summary: LastGameSummary = {
+      threeBV: board.threeBV,
+      threeBVs,
+      ioe,
+      elapsedMs: finalElapsedMs,
+      isNewPB,
+      independent,
+      usedHint: state.usedHint,
+      usedUndo: state.usedUndo,
+    };
+
+    set({
+      stats: nextStats,
+      roundRecorded: true,
+      lastGameSummary: summary,
+    });
+
+    persistSnapshot({
+      settings: state.settings,
+      stats: nextStats,
+      coachTechniques: state.coachTechniques,
+    });
+  };
+
+  return {
+    settings: initialPersisted.settings,
+    stats: initialPersisted.stats,
+    coachTechniques: initialPersisted.coachTechniques,
+    board: createEmptyBoard(initialConfig.cols, initialConfig.rows, initialConfig.mines),
+    touchMode: 'reveal',
+    elapsedMs: 0,
+    effectiveClicks: 0,
+    usedHint: false,
+    usedUndo: false,
+    preMineSnapshot: null,
+    mineFullRevealed: false,
+    roundRecorded: false,
+    activeHint: null,
+    hintFeedbackMessage: null,
+    noticeToast: null,
+    generationSlow: false,
+    lastGameSummary: null,
+
+    newGame: (overrideDifficultyId) => {
+      const state = get();
+      if (state.board.status === 'lost' && !state.roundRecorded) {
+        recordLossIfUnrecorded();
+      }
+      generationRequestCounter++;
+      resetTimer();
+
+      const nextDifficultyId = overrideDifficultyId ?? state.settings.difficultyId;
+      const nextSettings =
+        nextDifficultyId !== state.settings.difficultyId
+          ? { ...state.settings, difficultyId: nextDifficultyId }
+          : state.settings;
+
+      const cfg = resolveDifficultyConfig(nextDifficultyId, nextSettings.customConfig);
+
+      set({
+        settings: nextSettings,
+        board: createEmptyBoard(cfg.cols, cfg.rows, cfg.mines),
+        effectiveClicks: 0,
+        usedHint: false,
+        usedUndo: false,
+        preMineSnapshot: null,
+        mineFullRevealed: false,
+        roundRecorded: false,
+        activeHint: null,
+        hintFeedbackMessage: null,
+        noticeToast: null,
+        generationSlow: false,
+        lastGameSummary: null,
+      });
+
+      if (nextSettings !== state.settings) {
+        const latest = get();
+        persistSnapshot({
+          settings: latest.settings,
+          stats: latest.stats,
+          coachTechniques: latest.coachTechniques,
+        });
+      }
+    },
+
+    setDifficulty: (difficultyId) => {
+      get().newGame(difficultyId);
+    },
+
+    setCustomConfig: (config) => {
+      const clamped = clampCustomConfig(config);
+      const state = get();
+      const nextSettings: PersistedSettings = {
+        ...state.settings,
+        difficultyId: 'custom',
+        customConfig: clamped,
+      };
+      set({ settings: nextSettings });
+      persistSnapshot({
+        settings: nextSettings,
+        stats: state.stats,
+        coachTechniques: state.coachTechniques,
+      });
+      get().newGame('custom');
+    },
+
+    handleReveal: async (index) => {
+      const state = get();
+      const { board, settings } = state;
+
+      if (board.status === 'idle') {
+        const requestId = ++generationRequestCounter;
+        const slowTimer = setTimeout(() => {
+          if (generationRequestCounter === requestId) {
+            set({ generationSlow: true });
+          }
+        }, 80);
+
+        set({
+          board: { ...board, status: 'generating' },
+          activeHint: null,
+          hintFeedbackMessage: null,
+        });
+
+        const layout = await generatorClient.generate({
+          cols: board.cols,
+          rows: board.rows,
+          totalMines: board.totalMines,
+          firstClickIndex: index,
+          mode: settings.boardMode,
+          timeBudgetMs: 2500,
+        });
+
+        clearTimeout(slowTimer);
+
+        if (generationRequestCounter !== requestId) {
+          return;
+        }
+
+        const populated = populateBoardWithMines(
+          board.cols,
+          board.rows,
+          layout.mineIndices,
+          index,
+          layout.degradedFromNoGuess,
+        );
+        const outcome = revealCell(populated, index);
+        const clicks = 1;
+
+        set({
+          board: outcome.board,
+          effectiveClicks: clicks,
+          generationSlow: false,
+          noticeToast: layout.degradedFromNoGuess
+            ? '当前自定义雷密度较高，本次已降级为首击安全模式。'
+            : null,
+        });
+
+        if (outcome.won) {
+          soundEngine.playWin();
+          recordWin(outcome.board, 100, clicks);
+        } else {
+          startTimer();
+          if (outcome.revealedCountDelta > 3) {
+            soundEngine.playCascade(outcome.revealedCountDelta);
+          } else {
+            soundEngine.playReveal();
+          }
+        }
+        return;
+      }
+
+      if (board.status !== 'playing') return;
+
+      const cell = board.cells[index];
+      if (!cell || cell.revealed || cell.mark === 'flag') return;
+
+      const snapshotBeforeMove = cell.isMine ? cloneBoard(board) : null;
+      const outcome = revealCell(board, index);
+      if (!outcome.changed) return;
+
+      const nextClicks = state.effectiveClicks + 1;
+
+      if (outcome.hitMine) {
+        pauseTimer();
+        soundEngine.playMine();
+
+        if (!settings.allowUndoOnMine) {
+          const exposed = revealAllMinesOnLoss(outcome.board);
+          set({
+            board: exposed,
+            effectiveClicks: nextClicks,
+            preMineSnapshot: null,
+            mineFullRevealed: true,
+            activeHint: null,
+            hintFeedbackMessage: null,
+          });
+          recordLossIfUnrecorded();
+        } else {
+          set({
+            board: outcome.board,
+            effectiveClicks: nextClicks,
+            preMineSnapshot: snapshotBeforeMove,
+            mineFullRevealed: false,
+            activeHint: null,
+            hintFeedbackMessage: null,
+          });
+        }
+        return;
+      }
+
+      if (outcome.won) {
+        pauseTimer();
+        const finalElapsed = Math.floor(getCurrentElapsedMs());
+        soundEngine.playWin();
+        set({
+          board: outcome.board,
+          effectiveClicks: nextClicks,
+          activeHint: null,
+          hintFeedbackMessage: null,
+        });
+        recordWin(outcome.board, finalElapsed, nextClicks);
+        return;
+      }
+
+      if (outcome.revealedCountDelta > 3) {
+        soundEngine.playCascade(outcome.revealedCountDelta);
+      } else {
+        soundEngine.playReveal();
+      }
+
+      set({
+        board: outcome.board,
+        effectiveClicks: nextClicks,
+        activeHint: null,
+        hintFeedbackMessage: null,
+      });
+    },
+
+    handleToggleMark: (index) => {
+      const state = get();
+      if (state.board.status !== 'playing') return;
+      const outcome = toggleMark(state.board, index, state.settings.enableQuestionMark);
+      if (!outcome.changed) return;
+
+      if (outcome.newMark === 'flag') {
+        soundEngine.playFlag();
+      } else {
+        soundEngine.playUnflag();
+      }
+
+      set({
+        board: outcome.board,
+        effectiveClicks: state.effectiveClicks + 1,
+        activeHint: null,
+        hintFeedbackMessage: null,
+      });
+    },
+
+    handleChord: (index) => {
+      const state = get();
+      if (state.board.status !== 'playing') return;
+
+      const snapshotBeforeChord = cloneBoard(state.board);
+      const outcome = chordCell(state.board, index);
+      if (!outcome.changed) return;
+
+      const nextClicks = state.effectiveClicks + 1;
+
+      if (outcome.hitMine) {
+        pauseTimer();
+        soundEngine.playMine();
+
+        if (!state.settings.allowUndoOnMine) {
+          const exposed = revealAllMinesOnLoss(outcome.board);
+          set({
+            board: exposed,
+            effectiveClicks: nextClicks,
+            preMineSnapshot: null,
+            mineFullRevealed: true,
+            activeHint: null,
+            hintFeedbackMessage: null,
+          });
+          recordLossIfUnrecorded();
+        } else {
+          set({
+            board: outcome.board,
+            effectiveClicks: nextClicks,
+            preMineSnapshot: snapshotBeforeChord,
+            mineFullRevealed: false,
+            activeHint: null,
+            hintFeedbackMessage: null,
+          });
+        }
+        return;
+      }
+
+      if (outcome.won) {
+        pauseTimer();
+        const finalElapsed = Math.floor(getCurrentElapsedMs());
+        soundEngine.playWin();
+        set({
+          board: outcome.board,
+          effectiveClicks: nextClicks,
+          activeHint: null,
+          hintFeedbackMessage: null,
+        });
+        recordWin(outcome.board, finalElapsed, nextClicks);
+        return;
+      }
+
+      if (outcome.revealedCountDelta > 2) {
+        soundEngine.playCascade(outcome.revealedCountDelta);
+      } else {
+        soundEngine.playReveal();
+      }
+
+      set({
+        board: outcome.board,
+        effectiveClicks: nextClicks,
+        activeHint: null,
+        hintFeedbackMessage: null,
+      });
+    },
+
+    undoMineHit: (triggerHintAfter = false) => {
+      const state = get();
+      if (state.board.status !== 'lost' || !state.preMineSnapshot || state.mineFullRevealed) {
+        return;
+      }
+
+      soundEngine.playUndo();
+      set({
+        board: state.preMineSnapshot,
+        preMineSnapshot: null,
+        usedUndo: true,
+        activeHint: null,
+        hintFeedbackMessage: null,
+      });
+      startTimer();
+
+      if (triggerHintAfter) {
+        get().requestHint();
+      }
+    },
+
+    revealAllOnLoss: () => {
+      const state = get();
+      if (state.board.status !== 'lost') return;
+      const exposed = revealAllMinesOnLoss(state.board);
+      set({
+        board: exposed,
+        preMineSnapshot: null,
+        mineFullRevealed: true,
+      });
+      recordLossIfUnrecorded();
+    },
+
+    requestHint: () => {
+      const state = get();
+      if (state.board.status !== 'playing') return;
+
+      // Step 2: Reveal conclusion of currently active clue
+      if (state.activeHint && state.activeHint.stage === 'clue') {
+        soundEngine.playHint();
+        set({
+          activeHint: {
+            ...state.activeHint,
+            stage: 'reveal',
+          },
+        });
+        return;
+      }
+
+      // Already revealed: keep visible
+      if (state.activeHint && state.activeHint.stage === 'reveal') {
+        return;
+      }
+
+      // Step 1: Analyze board and show thinking clue without spoiling answer
+      const step = findReasoningStep(state.board, { checkWrongFlags: true });
+      if (!step) {
+        set({
+          hintFeedbackMessage:
+            '当前盘面已没有纯逻辑必推格（经典随机模式有时会遇到二选一），切换到「无猜模式」可以全程靠推理哦。',
+        });
+        return;
+      }
+
+      soundEngine.playHint();
+
+      let nextCoachTechniques = state.coachTechniques;
+      if (step.technique !== 'wrong-flag') {
+        nextCoachTechniques = {
+          ...state.coachTechniques,
+          [step.technique]: state.coachTechniques[step.technique] + 1,
+        };
+      }
+
+      set({
+        activeHint: { stage: 'clue', step },
+        hintFeedbackMessage: null,
+        usedHint: true,
+        coachTechniques: nextCoachTechniques,
+      });
+
+      if (nextCoachTechniques !== state.coachTechniques) {
+        const latest = get();
+        persistSnapshot({
+          settings: latest.settings,
+          stats: latest.stats,
+          coachTechniques: latest.coachTechniques,
+        });
+      }
+    },
+
+    clearHint: () => {
+      set({ activeHint: null, hintFeedbackMessage: null });
+    },
+
+    setTouchMode: (mode) => {
+      set({ touchMode: mode });
+    },
+
+    updateSettings: (partial) => {
+      const state = get();
+      const nextSettings: PersistedSettings = {
+        ...state.settings,
+        ...partial,
+      };
+      if (partial.soundEnabled !== undefined) {
+        soundEngine.setEnabled(partial.soundEnabled);
+      }
+
+      const modeChanged =
+        partial.boardMode !== undefined && partial.boardMode !== state.settings.boardMode;
+
+      set({ settings: nextSettings });
+      persistSnapshot({
+        settings: nextSettings,
+        stats: state.stats,
+        coachTechniques: state.coachTechniques,
+      });
+
+      if (modeChanged && state.board.status === 'idle') {
+        get().newGame();
+      }
+    },
+
+    resetStats: () => {
+      const state = get();
+      const freshStats = {} as Record<DifficultyId, DifficultyStats>;
+      for (const id of DIFFICULTY_ORDER) {
+        freshStats[id] = createEmptyDifficultyStats();
+      }
+      const freshCoach = createEmptyCoachTechniques();
+      set({
+        stats: freshStats,
+        coachTechniques: freshCoach,
+      });
+      persistSnapshot({
+        settings: state.settings,
+        stats: freshStats,
+        coachTechniques: freshCoach,
+      });
+    },
+
+    dismissNotice: () => {
+      set({ noticeToast: null });
+    },
+  };
+});
