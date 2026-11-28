@@ -217,7 +217,14 @@ export const App: React.FC = () => {
 
       {/* Modals */}
       <PuzzleModal open={dojoOpen} onClose={() => setDojoOpen(false)} />
-      <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <GuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onOpenDojo={() => {
+          setGuideOpen(false);
+          setDojoOpen(true);
+        }}
+      />
       <StatsModal open={statsOpen} onClose={() => setStatsOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <CustomDifficultyModal open={customOpen} onClose={() => setCustomOpen(false)} />

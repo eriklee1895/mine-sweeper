@@ -397,6 +397,41 @@ body {
   }
 }
 
+/* Interactive Guide Classroom Stage Animations */
+.guide-tap-ring {
+  animation: guide-tap-pulse 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes guide-tap-pulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.95;
+  }
+  70% {
+    transform: scale(1.28);
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+.guide-frame-caption {
+  animation: guide-caption-fade 240ms ease-out;
+}
+
+@keyframes guide-caption-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .tile-hint-primary {
   position: relative;
   z-index: 4;
