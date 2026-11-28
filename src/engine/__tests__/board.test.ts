@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  analyzeDraftConflicts,
   chordCell,
   cloneBoard,
   getSafeZone,
@@ -98,5 +99,35 @@ describe('board state machine', () => {
     expect(snapshot.status).toBe('playing');
     expect(snapshot.cells[0].revealed).toBe(false);
     expect(snapshot.cells[0].exploded).toBe(false);
+  });
+
+  test('analyzeDraftConflicts detects too-many and too-few hypothesis contradictions strictly from visible clues', () => {
+    // 3x3 board with 2 mines at (0,0)=0 and (0,1)=1. Reveal center (1,1)=4 (adj=2).
+    const board = populateBoardWithMines(3, 3, [0, 1], 4);
+    board.cells[4].revealed = true;
+    board.revealedCount = 1;
+
+    // Consistent draft: 2 draft mines -> zero conflicts (even if placed on non-mine cells! Zero peeking!)
+    expect(analyzeDraftConflicts(board, { 6: 'mine', 7: 'mine' })).toEqual([]);
+
+    // Too many mines around 2: 3 draft mines -> too-many conflict on cell 4
+    const tooMany = analyzeDraftConflicts(board, { 0: 'mine', 1: 'mine', 2: 'mine' });
+    expect(tooMany.length).toBe(1);
+    expect(tooMany[0].clueIndex).toBe(4);
+    expect(tooMany[0].kind).toBe('too-many');
+
+    // Too few possible mines around 2: 7 neighbors marked draft-safe leaving only 1 unmarked cell (< 2)
+    const tooFew = analyzeDraftConflicts(board, {
+      0: 'safe',
+      1: 'safe',
+      2: 'safe',
+      3: 'safe',
+      5: 'safe',
+      6: 'safe',
+      7: 'safe',
+    });
+    expect(tooFew.length).toBe(1);
+    expect(tooFew[0].clueIndex).toBe(4);
+    expect(tooFew[0].kind).toBe('too-few');
   });
 });

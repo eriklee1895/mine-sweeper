@@ -19,6 +19,9 @@ export const App: React.FC = () => {
   const handleReveal = useGameStore((s) => s.handleReveal);
   const handleToggleMark = useGameStore((s) => s.handleToggleMark);
   const handleChord = useGameStore((s) => s.handleChord);
+  const touchMode = useGameStore((s) => s.touchMode);
+  const setTouchMode = useGameStore((s) => s.setTouchMode);
+  const isKidsMode = useGameStore((s) => s.settings.experienceMode === 'kids');
   const requestHint = useGameStore((s) => s.requestHint);
   const clearHint = useGameStore((s) => s.clearHint);
   const newGame = useGameStore((s) => s.newGame);
@@ -80,6 +83,11 @@ export const App: React.FC = () => {
         requestHint();
         return;
       }
+      if (key === 'p' && isKidsMode) {
+        e.preventDefault();
+        setTouchMode(touchMode === 'draft' ? 'reveal' : 'draft');
+        return;
+      }
 
       // Grid navigation
       const moveMap: Record<string, [number, number]> = {
@@ -138,8 +146,11 @@ export const App: React.FC = () => {
     handleChord,
     handleReveal,
     handleToggleMark,
+    isKidsMode,
     newGame,
     requestHint,
+    setTouchMode,
+    touchMode,
   ]);
 
   return (

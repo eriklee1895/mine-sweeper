@@ -287,6 +287,27 @@ body {
   animation: overflag-nudge 1.6s ease-in-out infinite;
 }
 
+/* Pencil Draft / Hypothesis Scratchpad (Kids Mode) */
+.tile-draft-mine {
+  background: var(--accent-amber-soft) !important;
+  outline: 2px dashed var(--accent-amber);
+  outline-offset: -3px;
+}
+
+.tile-draft-safe {
+  background: var(--accent-teal-soft) !important;
+  outline: 2px dashed var(--accent-teal);
+  outline-offset: -3px;
+}
+
+.tile-draft-conflict {
+  background: var(--accent-mine-soft) !important;
+  box-shadow:
+    0 0 0 2px var(--accent-mine),
+    0 0 0 5px var(--accent-mine-soft) !important;
+  animation: overflag-nudge 1.3s ease-in-out infinite;
+}
+
 @keyframes overflag-nudge {
   0%,
   100% {

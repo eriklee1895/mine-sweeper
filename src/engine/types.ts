@@ -6,7 +6,17 @@ export type ExperienceMode = 'kids' | 'standard';
 
 export type ThemeMode = 'light' | 'dark';
 
-export type TouchActionMode = 'reveal' | 'flag';
+export type TouchActionMode = 'reveal' | 'flag' | 'draft';
+
+export type DraftMark = 'none' | 'mine' | 'safe';
+
+export interface DraftConflict {
+  clueIndex: number;
+  clueNumber: number;
+  kind: 'too-many' | 'too-few';
+  assumedMines: number;
+  maxPossibleMines: number;
+}
 
 export type GameStatus = 'idle' | 'generating' | 'playing' | 'won' | 'lost';
 

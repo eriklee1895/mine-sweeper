@@ -56,6 +56,7 @@ interface GameStoreState {
   randomEndgameBadge: string | null;
   board: BoardState;
   touchMode: TouchActionMode;
+  draftMarks: Record<number, 'mine' | 'safe'>;
   elapsedMs: number;
   effectiveClicks: number;
   usedHint: boolean;
@@ -77,6 +78,8 @@ interface GameStoreState {
   setCustomConfig: (config: CustomDifficultyValues) => void;
   handleReveal: (index: number) => Promise<void>;
   handleToggleMark: (index: number) => void;
+  handleToggleDraft: (index: number) => void;
+  clearDraftMarks: () => void;
   handleChord: (index: number) => void;
   undoMineHit: (triggerHintAfter?: boolean) => void;
   revealAllOnLoss: () => void;
@@ -268,6 +271,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     randomEndgameBadge: null,
     board: createEmptyBoard(initialConfig.cols, initialConfig.rows, initialConfig.mines),
     touchMode: 'reveal',
+    draftMarks: {},
     elapsedMs: 0,
     effectiveClicks: 0,
     usedHint: false,
@@ -302,6 +306,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activePuzzleId: null,
         randomEndgameBadge: null,
         board: createEmptyBoard(cfg.cols, cfg.rows, cfg.mines),
+        draftMarks: {},
         effectiveClicks: 0,
         usedHint: false,
         usedUndo: false,
@@ -338,6 +343,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activePuzzleId: puzzle.id,
         randomEndgameBadge: null,
         board: puzzleBoard,
+        draftMarks: {},
         effectiveClicks: 0,
         usedHint: false,
         usedUndo: false,
@@ -362,6 +368,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activePuzzleId: RANDOM_ENDGAME_ID,
         randomEndgameBadge: endgame.skillBadge,
         board: endgame.board,
+        draftMarks: {},
         effectiveClicks: 0,
         usedHint: false,
         usedUndo: false,
@@ -529,8 +536,20 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         soundEngine.playReveal();
       }
 
+      // Prune draft marks on any newly revealed cells
+      const nextDrafts = { ...state.draftMarks };
+      let draftChanged = false;
+      for (const k of Object.keys(nextDrafts)) {
+        const idx = Number(k);
+        if (outcome.board.cells[idx]?.revealed) {
+          delete nextDrafts[idx];
+          draftChanged = true;
+        }
+      }
+
       set({
         board: outcome.board,
+        ...(draftChanged ? { draftMarks: nextDrafts } : {}),
         effectiveClicks: nextClicks,
         activeHint: null,
         hintFeedbackMessage: null,
@@ -549,12 +568,51 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         soundEngine.playUnflag();
       }
 
+      const nextDrafts =
+        index in state.draftMarks
+          ? (() => {
+              const copy = { ...state.draftMarks };
+              delete copy[index];
+              return copy;
+            })()
+          : state.draftMarks;
+
       set({
         board: outcome.board,
+        draftMarks: nextDrafts,
         effectiveClicks: state.effectiveClicks + 1,
         activeHint: null,
         hintFeedbackMessage: null,
       });
+    },
+
+    handleToggleDraft: (index) => {
+      const state = get();
+      if (state.settings.experienceMode !== 'kids' || state.board.status !== 'playing') return;
+      const cell = state.board.cells[index];
+      if (!cell || cell.revealed || cell.mark === 'flag') return;
+
+      const current = state.draftMarks[index];
+      const nextDrafts = { ...state.draftMarks };
+      if (!current) {
+        nextDrafts[index] = 'mine';
+        soundEngine.playFlag();
+      } else if (current === 'mine') {
+        nextDrafts[index] = 'safe';
+        soundEngine.playReveal();
+      } else {
+        delete nextDrafts[index];
+        soundEngine.playUnflag();
+      }
+
+      set({ draftMarks: nextDrafts });
+    },
+
+    clearDraftMarks: () => {
+      const state = get();
+      if (Object.keys(state.draftMarks).length === 0) return;
+      soundEngine.playUnflag();
+      set({ draftMarks: {} });
     },
 
     handleChord: (index) => {
@@ -617,8 +675,19 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         soundEngine.playReveal();
       }
 
+      const nextDrafts = { ...state.draftMarks };
+      let draftChanged = false;
+      for (const k of Object.keys(nextDrafts)) {
+        const idx = Number(k);
+        if (outcome.board.cells[idx]?.revealed) {
+          delete nextDrafts[idx];
+          draftChanged = true;
+        }
+      }
+
       set({
         board: outcome.board,
+        ...(draftChanged ? { draftMarks: nextDrafts } : {}),
         effectiveClicks: nextClicks,
         activeHint: null,
         hintFeedbackMessage: null,
@@ -747,7 +816,14 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
       set({
         settings: nextSettings,
-        ...(switchingToStandard ? { activeHint: null, hintFeedbackMessage: null } : {}),
+        ...(switchingToStandard
+          ? {
+              activeHint: null,
+              hintFeedbackMessage: null,
+              draftMarks: {},
+              touchMode: state.touchMode === 'draft' ? 'reveal' : state.touchMode,
+            }
+          : {}),
       });
       persistSnapshot({
         settings: nextSettings,

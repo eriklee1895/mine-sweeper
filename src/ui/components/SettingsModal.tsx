@@ -233,6 +233,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             <div><kbd className="font-mono font-bold">↑↓←→ / WASD</kbd> 移动格子</div>
             <div><kbd className="font-mono font-bold">Space / Enter</kbd> 翻开或快开</div>
             <div><kbd className="font-mono font-bold">F</kbd> 插旗 / 拔旗</div>
+            <div><kbd className="font-mono font-bold">P</kbd> 铅笔草稿模式（儿童模式）</div>
             <div><kbd className="font-mono font-bold">H</kbd> 推理提示 / 看结论</div>
             <div><kbd className="font-mono font-bold">R</kbd> 重新开始一局</div>
             <div><kbd className="font-mono font-bold">Esc</kbd> 关闭提示或弹窗</div>

@@ -1,5 +1,5 @@
 import { compute3BV } from './metrics';
-import type { BoardState, CellMark, CellState } from './types';
+import type { BoardState, CellMark, CellState, DraftConflict } from './types';
 
 export function getNeighbors(index: number, cols: number, rows: number): number[] {
   const r = Math.floor(index / cols);
@@ -427,4 +427,70 @@ export function chordCell(board: BoardState, index: number): RevealOutcome {
     hitMine: false,
     won,
   };
+}
+
+/**
+ * Purely checks whether the player's pencil-draft hypotheses contradict any
+ * visible revealed number on the board. Strictly NEVER inspects hidden cell.isMine.
+ */
+export function analyzeDraftConflicts(
+  board: BoardState,
+  draftMarks: Record<number, 'mine' | 'safe'>,
+): DraftConflict[] {
+  if (board.status !== 'playing') return [];
+  const draftKeys = Object.keys(draftMarks);
+  if (draftKeys.length === 0) return [];
+
+  const conflicts: DraftConflict[] = [];
+
+  for (let i = 0; i < board.cells.length; i++) {
+    const cell = board.cells[i];
+    if (!cell.revealed || cell.adjacentMines <= 0) continue;
+
+    const neighbors = getNeighbors(i, board.cols, board.rows);
+    let hasNeighborDraft = false;
+    let assumedMines = 0;
+    let unmarkedUnknowns = 0;
+
+    for (const n of neighbors) {
+      const nb = board.cells[n];
+      if (nb.revealed) continue;
+      if (nb.mark === 'flag') {
+        assumedMines++;
+        continue;
+      }
+      const draft = draftMarks[n];
+      if (draft === 'mine') {
+        hasNeighborDraft = true;
+        assumedMines++;
+      } else if (draft === 'safe') {
+        hasNeighborDraft = true;
+      } else {
+        unmarkedUnknowns++;
+      }
+    }
+
+    if (!hasNeighborDraft) continue;
+
+    const maxPossibleMines = assumedMines + unmarkedUnknowns;
+    if (assumedMines > cell.adjacentMines) {
+      conflicts.push({
+        clueIndex: i,
+        clueNumber: cell.adjacentMines,
+        kind: 'too-many',
+        assumedMines,
+        maxPossibleMines,
+      });
+    } else if (maxPossibleMines < cell.adjacentMines) {
+      conflicts.push({
+        clueIndex: i,
+        clueNumber: cell.adjacentMines,
+        kind: 'too-few',
+        assumedMines,
+        maxPossibleMines,
+      });
+    }
+  }
+
+  return conflicts;
 }

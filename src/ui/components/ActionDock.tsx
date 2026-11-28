@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, GraduationCap, Lightbulb, Pickaxe } from 'lucide-react';
+import { Eraser, Eye, GraduationCap, Lightbulb, Pencil, Pickaxe } from 'lucide-react';
 import { useGameStore } from '../../state/useGameStore';
 import { CeramicFlagIcon } from './Icons';
 
@@ -11,12 +11,15 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
   const boardStatus = useGameStore((s) => s.board.status);
   const isKidsMode = useGameStore((s) => s.settings.experienceMode === 'kids');
   const touchMode = useGameStore((s) => s.touchMode);
+  const draftMarks = useGameStore((s) => s.draftMarks);
   const activeHint = useGameStore((s) => s.activeHint);
   const setTouchMode = useGameStore((s) => s.setTouchMode);
+  const clearDraftMarks = useGameStore((s) => s.clearDraftMarks);
   const requestHint = useGameStore((s) => s.requestHint);
 
   const canHint = isKidsMode && boardStatus === 'playing';
   const isClueShowing = activeHint?.stage === 'clue';
+  const draftCount = Object.keys(draftMarks).length;
 
   return (
     <div className="w-full max-w-2xl mx-auto px-3 sm:px-6 pb-4 flex flex-col items-center gap-2">
@@ -58,7 +61,38 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
             <CeramicFlagIcon className="w-5 h-5" />
             <span>插旗</span>
           </button>
+
+          {isKidsMode && (
+            <button
+              type="button"
+              onClick={() => setTouchMode('draft')}
+              title="铅笔草稿模式（快捷键 P）：点格子假设是雷 ✕ 或安全 ○，绝不踩雷，还能实时检测假设矛盾！"
+              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
+                touchMode === 'draft' ? 'ceramic-btn' : ''
+              }`}
+              style={{
+                color: touchMode === 'draft' ? 'var(--accent-teal)' : 'var(--text-muted)',
+              }}
+            >
+              <Pencil className="w-4 h-4" />
+              <span>草稿</span>
+            </button>
+          )}
         </div>
+
+        {/* Clear Draft Scratchpad Pill (only shown when drafts exist) */}
+        {isKidsMode && draftCount > 0 && boardStatus === 'playing' && (
+          <button
+            type="button"
+            onClick={clearDraftMarks}
+            title="一键擦除全部草稿假设"
+            className="ceramic-btn h-[44px] px-3.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            style={{ color: 'var(--accent-teal)' }}
+          >
+            <Eraser className="w-4 h-4" />
+            <span>清空草稿 ({draftCount})</span>
+          </button>
+        )}
 
         {/* Progressive Reasoning Coach Trigger (Kids Mode) */}
         {isKidsMode && (

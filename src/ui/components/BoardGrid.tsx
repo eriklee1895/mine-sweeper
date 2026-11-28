@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { getNeighbors } from '../../engine/board';
+import { analyzeDraftConflicts, getNeighbors } from '../../engine/board';
 import { useGameStore } from '../../state/useGameStore';
 import { CellTile, type CellHintRole } from './CellTile';
 
@@ -17,10 +17,12 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const board = useGameStore((s) => s.board);
   const settings = useGameStore((s) => s.settings);
   const touchMode = useGameStore((s) => s.touchMode);
+  const draftMarks = useGameStore((s) => s.draftMarks);
   const activeHint = useGameStore((s) => s.activeHint);
   const mineFullRevealed = useGameStore((s) => s.mineFullRevealed);
   const handleReveal = useGameStore((s) => s.handleReveal);
   const handleToggleMark = useGameStore((s) => s.handleToggleMark);
+  const handleToggleDraft = useGameStore((s) => s.handleToggleDraft);
   const handleChord = useGameStore((s) => s.handleChord);
 
   const [hoveredClueIndex, setHoveredClueIndex] = useState<number | null>(null);
@@ -33,12 +35,24 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   // Kids Mode cognitive scaffolding:
   // - satisfied (all surrounding cells resolved cleanly -> gentle visual de-noising)
   // - overFlagged (flags > number -> instant contradiction alert for kids)
+  // - draftConflicts (purely checks pencil-draft hypotheses against visible clues)
   // - hoveredSummary (mini mental-math readout above tray)
-  const { satisfiedSet, overFlaggedSet, hoveredSummary } = useMemo(() => {
+  const { satisfiedSet, overFlaggedSet, draftConflictSet, hoveredSummary } = useMemo(() => {
     const satisfied = new Set<number>();
     const overFlagged = new Set<number>();
+    const draftConflictIndices = new Set<number>();
     if (!isKidsMode) {
-      return { satisfiedSet: satisfied, overFlaggedSet: overFlagged, hoveredSummary: null };
+      return {
+        satisfiedSet: satisfied,
+        overFlaggedSet: overFlagged,
+        draftConflictSet: draftConflictIndices,
+        hoveredSummary: null,
+      };
+    }
+
+    const conflicts = analyzeDraftConflicts(board, draftMarks);
+    for (const cf of conflicts) {
+      draftConflictIndices.add(cf.clueIndex);
     }
 
     for (let i = 0; i < board.cells.length; i++) {
@@ -73,16 +87,32 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       text: string;
     } | null = null;
 
-    if (activeClue !== null && board.status === 'playing') {
+    // Priority 1: Live draft hypothesis contradiction (instant Proof-by-Contradiction feedback!)
+    if (conflicts.length > 0 && board.status === 'playing') {
+      const first = conflicts[0];
+      summary = {
+        tone: 'overflagged',
+        text:
+          first.kind === 'too-many'
+            ? `⚡ 假设撞车啦！数字 ${first.clueNumber} 周围（红旗+草稿雷）已有 ${first.assumedMines} 颗，超标啦——说明这个假设不成立！`
+            : `⚡ 假设撞车啦！数字 ${first.clueNumber} 按现在的草稿最多只能放 ${first.maxPossibleMines} 颗雷，凑不够啦——说明这个假设不成立！`,
+      };
+    } else if (activeClue !== null && board.status === 'playing') {
       const c = board.cells[activeClue];
       if (c && c.revealed && c.adjacentMines > 0) {
         const nbs = getNeighbors(activeClue, board.cols, board.rows);
         let flags = 0;
+        let draftMines = 0;
+        let draftSafes = 0;
         let unknowns = 0;
         for (const n of nbs) {
           const nb = board.cells[n];
           if (nb.mark === 'flag') flags++;
-          else if (!nb.revealed) unknowns++;
+          else if (!nb.revealed) {
+            unknowns++;
+            if (draftMarks[n] === 'mine') draftMines++;
+            else if (draftMarks[n] === 'safe') draftSafes++;
+          }
         }
         const remaining = c.adjacentMines - flags;
         if (remaining < 0) {
@@ -96,9 +126,13 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
             text: `数字 ${c.adjacentMines} 的雷已找齐！再点一下它就能一键翻开剩下的 ${unknowns} 格`,
           };
         } else if (unknowns > 0) {
+          const draftNote =
+            draftMines > 0 || draftSafes > 0
+              ? `（草稿假设：${draftMines} 雷 / ${draftSafes} 安全）`
+              : '';
           summary = {
             tone: 'normal',
-            text: `数字 ${c.adjacentMines} · 已插 ${flags} 旗 · 还差 ${remaining} 颗雷 · 亮起 ${unknowns} 个未知格`,
+            text: `数字 ${c.adjacentMines} · 已插 ${flags} 旗 · 还差 ${remaining} 颗雷 · 亮起 ${unknowns} 个未知格${draftNote}`,
           };
         }
       }
@@ -107,14 +141,24 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
         tone: 'overflagged',
         text: `有 ${overFlagged.size} 个数字周围的红旗插超标啦（红色虚线格），先检查一下小红旗哦！`,
       };
+    } else if (touchMode === 'draft' && board.status === 'playing') {
+      const count = Object.keys(draftMarks).length;
+      summary = {
+        tone: 'normal',
+        text:
+          count > 0
+            ? `✏️ 草稿演练中（已画 ${count} 处假设，目前无矛盾）· 点未翻格切换 ✕假设雷 / ○假设安全 / 清除`
+            : '✏️ 草稿模式绝不踩雷：点未翻格画 ✕ 假设是雷、再点画 ○ 假设安全，帮你试演反证！',
+      };
     }
 
     return {
       satisfiedSet: satisfied,
       overFlaggedSet: overFlagged,
+      draftConflictSet: draftConflictIndices,
       hoveredSummary: summary,
     };
-  }, [board, hoveredClueIndex, focusedIndex, isKidsMode]);
+  }, [board, hoveredClueIndex, focusedIndex, isKidsMode, draftMarks, touchMode]);
 
   // Highlight 3x3 neighborhood around hovered (or keyboard-focused) revealed number in Kids Mode
   const neighborFocusSet = useMemo(() => {
@@ -182,6 +226,13 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       handleToggleMark(idx);
     },
     [handleToggleMark],
+  );
+
+  const onToggleDraftCb = useCallback(
+    (idx: number) => {
+      handleToggleDraft(idx);
+    },
+    [handleToggleDraft],
   );
 
   const onChordCb = useCallback(
@@ -253,11 +304,14 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
               isKeyboardFocused={focusedIndex === cell.index}
               isSatisfied={satisfiedSet.has(cell.index)}
               isOverFlagged={overFlaggedSet.has(cell.index)}
+              draftMark={isKidsMode ? (draftMarks[cell.index] ?? 'none') : 'none'}
+              isDraftConflict={draftConflictSet.has(cell.index)}
               hintActive={activeHint !== null}
               hintRole={hintRole}
               isWrongFlagOnLoss={isWrongFlagOnLoss}
               onReveal={onRevealCb}
               onToggleMark={onToggleMarkCb}
+              onToggleDraft={onToggleDraftCb}
               onChord={onChordCb}
               onFocusClue={setHoveredClueIndex}
               onKeyboardFocus={onChangeFocusedIndex}

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import type { CellState, GameStatus, TouchActionMode } from '../../engine/types';
+import type { CellState, DraftMark, GameStatus, TouchActionMode } from '../../engine/types';
 import { CeramicFlagIcon, CeramicMineIcon } from './Icons';
 
 export type CellHintRole =
@@ -22,11 +22,14 @@ interface CellTileProps {
   isKeyboardFocused: boolean;
   isSatisfied: boolean;
   isOverFlagged: boolean;
+  draftMark: DraftMark;
+  isDraftConflict: boolean;
   hintActive: boolean;
   hintRole: CellHintRole;
   isWrongFlagOnLoss: boolean;
   onReveal: (index: number) => void;
   onToggleMark: (index: number) => void;
+  onToggleDraft: (index: number) => void;
   onChord: (index: number) => void;
   onFocusClue: (index: number | null) => void;
   onKeyboardFocus: (index: number) => void;
@@ -43,11 +46,14 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
     isKeyboardFocused,
     isSatisfied,
     isOverFlagged,
+    draftMark,
+    isDraftConflict,
     hintActive,
     hintRole,
     isWrongFlagOnLoss,
     onReveal,
     onToggleMark,
+    onToggleDraft,
     onChord,
     onFocusClue,
     onKeyboardFocus,
@@ -132,7 +138,9 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         return;
       }
 
-      if (touchMode === 'flag') {
+      if (touchMode === 'draft') {
+        onToggleDraft(cell.index);
+      } else if (touchMode === 'flag') {
         onToggleMark(cell.index);
       } else {
         onReveal(cell.index);
@@ -142,7 +150,11 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
     const handleContextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault();
       if (!cell.revealed && boardStatus === 'playing') {
-        onToggleMark(cell.index);
+        if (touchMode === 'draft') {
+          onToggleDraft(cell.index);
+        } else {
+          onToggleMark(cell.index);
+        }
       }
     };
 
@@ -232,7 +244,11 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
           isNeighborFocused ? 'tile-neighbor-focus' : ''
         } ${isDimmed ? 'tile-dimmed' : ''} ${
           !hintActive && isSatisfied ? 'tile-satisfied' : ''
-        } ${isOverFlagged ? 'tile-overflagged' : ''} ${hintClass} ${
+        } ${isOverFlagged ? 'tile-overflagged' : ''} ${
+          !cell.revealed && draftMark === 'mine' ? 'tile-draft-mine' : ''
+        } ${!cell.revealed && draftMark === 'safe' ? 'tile-draft-safe' : ''} ${
+          isDraftConflict ? 'tile-draft-conflict' : ''
+        } ${hintClass} ${
           boardStatus === 'won' && cell.revealed ? 'tile-win-shimmer' : ''
         } ${isKeyboardFocused ? 'ring-2 ring-[var(--accent-amber)] ring-offset-1 ring-offset-[var(--bg-tray)]' : ''}`}
       >
@@ -269,6 +285,22 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
           </span>
         ) : cell.mark === 'question' ? (
           <span style={{ color: 'var(--accent-amber)' }}>?</span>
+        ) : draftMark === 'mine' ? (
+          <span
+            className="flex flex-col items-center justify-center leading-none"
+            style={{ color: 'var(--accent-amber)' }}
+            aria-label="草稿假设是雷"
+          >
+            <span className="text-[0.82em] font-black">✕</span>
+          </span>
+        ) : draftMark === 'safe' ? (
+          <span
+            className="flex items-center justify-center leading-none"
+            style={{ color: 'var(--accent-teal)' }}
+            aria-label="草稿假设安全"
+          >
+            <span className="text-[0.84em] font-black">○</span>
+          </span>
         ) : hintRole === 'target-safe' ? (
           <span
             className="w-2.5 h-2.5 rounded-full"
