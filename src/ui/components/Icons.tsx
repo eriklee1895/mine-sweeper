@@ -14,7 +14,7 @@ export const CeramicFlagIcon: React.FC<{ className?: string }> = ({ className = 
 
 export const CeramicMineIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <img
-    src={assetUrl('piece-mine.png')}
+    src={`${assetUrl('piece-mine.png')}?v=2`}
     alt=""
     aria-hidden="true"
     draggable={false}
