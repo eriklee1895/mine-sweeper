@@ -134,14 +134,6 @@ bun run build
 
 ---
 
-## 技术栈与架构
-
-- **前端**：React 19 + TypeScript (`strict`) + Vite 6 + Tailwind CSS v4 + Zustand
-- **纯 TS 领域引擎（`src/engine/`）**：零 React/DOM 依赖，封装棋盘状态机与铅笔草稿矛盾分析、四层确定性求解器（含互动问答与算式生成）、无猜生成器、道馆 10 关残局与随机残局生成器、勋章评估器与精确 `3BV` 计算，由 `bun test` 全面覆盖
-- **后台线程（`src/workers/`）**：Web Worker 异步生成无猜大棋盘，带主线程自动兜底
-- **程序化音效（`src/audio/`）**：纯原生 Web Audio API 合成，零外部音频资源
-- **本地持久化（`src/storage/`）**：版本化 `localStorage`，无痕模式优雅降级
-
 延伸阅读：
 - [儿童思维与玩法设计详解（`docs/kids-gameplay-guide.md`）](docs/kids-gameplay-guide.md)
 - [产品与视觉设计规范（`docs/superpowers/specs/2026-11-28-tactile-minesweeper-design.md`）](docs/superpowers/specs/2026-11-28-tactile-minesweeper-design.md)
