@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Dices,
   Eye,
   GraduationCap,
   Lightbulb,
@@ -12,7 +13,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { DIFFICULTY_PRESETS } from '../../engine/presets';
-import { REASONING_PUZZLES } from '../../engine/puzzles';
+import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
 import type { DifficultyId, MathFormulaHint } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
 import { CoachOwlAvatar } from './Icons';
@@ -80,6 +81,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
   const board = useGameStore((s) => s.board);
   const settings = useGameStore((s) => s.settings);
   const activePuzzleId = useGameStore((s) => s.activePuzzleId);
+  const randomEndgameBadge = useGameStore((s) => s.randomEndgameBadge);
   const activeHint = useGameStore((s) => s.activeHint);
   const hintFeedbackMessage = useGameStore((s) => s.hintFeedbackMessage);
   const mineFullRevealed = useGameStore((s) => s.mineFullRevealed);
@@ -90,6 +92,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
   const revealAllOnLoss = useGameStore((s) => s.revealAllOnLoss);
   const newGame = useGameStore((s) => s.newGame);
   const startPuzzle = useGameStore((s) => s.startPuzzle);
+  const startRandomEndgame = useGameStore((s) => s.startRandomEndgame);
   const exitPuzzle = useGameStore((s) => s.exitPuzzle);
   const setDifficulty = useGameStore((s) => s.setDifficulty);
   const updateSettings = useGameStore((s) => s.updateSettings);
@@ -101,9 +104,11 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
     setQuizState('idle');
   }, [activeHint?.step]);
 
-  const activePuzzle = activePuzzleId
-    ? REASONING_PUZZLES.find((p) => p.id === activePuzzleId) ?? null
-    : null;
+  const isRandomEndgame = activePuzzleId === RANDOM_ENDGAME_ID;
+  const activePuzzle =
+    activePuzzleId && !isRandomEndgame
+      ? REASONING_PUZZLES.find((p) => p.id === activePuzzleId) ?? null
+      : null;
   const nextPuzzle = activePuzzle
     ? REASONING_PUZZLES.find((p) => p.order === activePuzzle.order + 1) ?? null
     : null;
@@ -127,9 +132,11 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-sm sm:text-base font-bold">
-                    {activePuzzle
-                      ? `第 ${activePuzzle.order} 关「${activePuzzle.title}」过关啦！`
-                      : '太棒了！全盘推理通关'}
+                    {isRandomEndgame
+                      ? '随机 30 秒残局过关啦！'
+                      : activePuzzle
+                        ? `第 ${activePuzzle.order} 关「${activePuzzle.title}」过关啦！`
+                        : '太棒了！全盘推理通关'}
                   </h2>
                   {lastGameSummary.independent ? (
                     <span
@@ -165,7 +172,12 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                   )}
                 </div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  {activePuzzle ? (
+                  {isRandomEndgame ? (
+                    <>
+                      本局关键招式：<strong>{randomEndgameBadge ?? '纯逻辑收官'}</strong> · 用时{' '}
+                      {formatElapsedReadable(lastGameSummary.elapsedMs)}
+                    </>
+                  ) : activePuzzle ? (
                     <>
                       掌握招式：<strong>{activePuzzle.skillBadge}</strong> · 用时{' '}
                       {formatElapsedReadable(lastGameSummary.elapsedMs)}
@@ -182,7 +194,26 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
             </div>
 
             <div className="flex items-center gap-2">
-              {activePuzzle ? (
+              {isRandomEndgame ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => exitPuzzle()}
+                    className="ceramic-btn px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    回自由扫雷
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startRandomEndgame()}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
+                    style={{ backgroundColor: 'var(--accent-safe)' }}
+                  >
+                    <Dices className="w-3.5 h-3.5" />
+                    再来一道随机残局
+                  </button>
+                </>
+              ) : activePuzzle ? (
                 <>
                   <button
                     type="button"
@@ -204,11 +235,12 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                   ) : (
                     <button
                       type="button"
-                      onClick={onOpenDojo}
+                      onClick={() => startRandomEndgame()}
                       className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
                       style={{ backgroundColor: 'var(--accent-safe)' }}
                     >
-                      全部 8 关通关！回道馆
+                      <Dices className="w-3.5 h-3.5" />
+                      全 10 关毕业！抽一道随机残局
                     </button>
                   )}
                 </>
@@ -306,12 +338,18 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
             {(mineFullRevealed || settings.experienceMode !== 'kids' || !settings.allowUndoOnMine) && (
               <button
                 type="button"
-                onClick={() => (activePuzzle ? startPuzzle(activePuzzle.id) : newGame())}
+                onClick={() =>
+                  isRandomEndgame
+                    ? startRandomEndgame()
+                    : activePuzzle
+                      ? startPuzzle(activePuzzle.id)
+                      : newGame()
+                }
                 className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
                 style={{ backgroundColor: 'var(--accent-amber)' }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                {activePuzzle ? '重玩这一关' : '重新开始'}
+                {isRandomEndgame ? '换一道随机残局' : activePuzzle ? '重玩这一关' : '重新开始'}
               </button>
             )}
           </div>
@@ -550,8 +588,8 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
     );
   }
 
-  // 4. Active Reasoning Dojo Puzzle Goal Strip (when playing a puzzle with no hint open)
-  if (activePuzzle && board.status === 'playing') {
+  // 4. Active Reasoning Dojo Puzzle Goal Strip (when playing a curated or random endgame with no hint open)
+  if ((activePuzzle || isRandomEndgame) && board.status === 'playing') {
     return (
       <section className="w-full max-w-2xl mx-auto px-3 sm:px-6">
         <div
@@ -559,14 +597,20 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
           style={{ borderColor: 'var(--accent-amber)' }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <GraduationCap
-              className="w-5 h-5 shrink-0"
-              style={{ color: 'var(--accent-amber)' }}
-            />
+            {isRandomEndgame ? (
+              <Dices className="w-5 h-5 shrink-0" style={{ color: 'var(--accent-amber)' }} />
+            ) : (
+              <GraduationCap
+                className="w-5 h-5 shrink-0"
+                style={{ color: 'var(--accent-amber)' }}
+              />
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs sm:text-sm font-bold">
-                  道馆第 {activePuzzle.order} 关 · {activePuzzle.title}
+                  {isRandomEndgame
+                    ? '随机 30 秒残局挑战'
+                    : `道馆第 ${activePuzzle!.order} 关 · ${activePuzzle!.title}`}
                 </span>
                 <span
                   className="px-2 py-0.5 rounded-full text-[10px] font-bold"
@@ -575,24 +619,36 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                     color: 'var(--accent-amber)',
                   }}
                 >
-                  {activePuzzle.skillBadge}
+                  {isRandomEndgame ? randomEndgameBadge ?? '纯逻辑收官' : activePuzzle!.skillBadge}
                 </span>
               </div>
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {activePuzzle.goalSummary}
+                {isRandomEndgame
+                  ? '最后几步关键推理！100% 纯逻辑可解，卡壳随时点「推理提示」'
+                  : activePuzzle!.goalSummary}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {onOpenDojo && (
+            {isRandomEndgame ? (
               <button
                 type="button"
-                onClick={onOpenDojo}
+                onClick={() => startRandomEndgame()}
                 className="ceramic-btn px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
               >
-                换一关
+                换一题
               </button>
+            ) : (
+              onOpenDojo && (
+                <button
+                  type="button"
+                  onClick={onOpenDojo}
+                  className="ceramic-btn px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer"
+                >
+                  换一关
+                </button>
+              )
             )}
             <button
               type="button"

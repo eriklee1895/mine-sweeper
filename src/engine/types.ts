@@ -104,9 +104,12 @@ export interface ReasoningStep {
   quiz?: ReasoningQuiz;
 }
 
+export type PuzzleBelt = 'starter' | 'intermediate' | 'master';
+
 export interface PuzzleDefinition {
   id: string;
   order: number;
+  belt: PuzzleBelt;
   title: string;
   skillBadge: string;
   level: ReasoningLevel;

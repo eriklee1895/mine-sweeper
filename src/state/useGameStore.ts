@@ -11,7 +11,12 @@ import {
 } from '../engine/board';
 import { compute3BVPerSecond, computeIOE } from '../engine/metrics';
 import { clampCustomConfig, DIFFICULTY_ORDER, resolveDifficultyConfig } from '../engine/presets';
-import { createPuzzleBoard, REASONING_PUZZLES } from '../engine/puzzles';
+import {
+  createPuzzleBoard,
+  generateRandomEndgameBoard,
+  RANDOM_ENDGAME_ID,
+  REASONING_PUZZLES,
+} from '../engine/puzzles';
 import { findReasoningStep } from '../engine/solver';
 import type {
   ActiveHint,
@@ -48,6 +53,7 @@ interface GameStoreState {
   coachTechniques: CoachTechniqueCounts;
   completedPuzzles: string[];
   activePuzzleId: string | null;
+  randomEndgameBadge: string | null;
   board: BoardState;
   touchMode: TouchActionMode;
   elapsedMs: number;
@@ -65,6 +71,7 @@ interface GameStoreState {
 
   newGame: (overrideDifficultyId?: DifficultyId) => void;
   startPuzzle: (puzzleId: string) => void;
+  startRandomEndgame: () => void;
   exitPuzzle: () => void;
   setDifficulty: (difficultyId: DifficultyId) => void;
   setCustomConfig: (config: CustomDifficultyValues) => void;
@@ -171,7 +178,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     const independent = !assisted;
 
     if (state.activePuzzleId !== null) {
-      const alreadyDone = state.completedPuzzles.includes(state.activePuzzleId);
+      const isCurated = state.activePuzzleId !== RANDOM_ENDGAME_ID;
+      const alreadyDone = !isCurated || state.completedPuzzles.includes(state.activePuzzleId);
       const nextCompleted = alreadyDone
         ? state.completedPuzzles
         : [...state.completedPuzzles, state.activePuzzleId];
@@ -257,6 +265,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     coachTechniques: initialPersisted.coachTechniques,
     completedPuzzles: initialPersisted.completedPuzzles,
     activePuzzleId: null,
+    randomEndgameBadge: null,
     board: createEmptyBoard(initialConfig.cols, initialConfig.rows, initialConfig.mines),
     touchMode: 'reveal',
     elapsedMs: 0,
@@ -291,6 +300,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set({
         settings: nextSettings,
         activePuzzleId: null,
+        randomEndgameBadge: null,
         board: createEmptyBoard(cfg.cols, cfg.rows, cfg.mines),
         effectiveClicks: 0,
         usedHint: false,
@@ -326,7 +336,32 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
       set({
         activePuzzleId: puzzle.id,
+        randomEndgameBadge: null,
         board: puzzleBoard,
+        effectiveClicks: 0,
+        usedHint: false,
+        usedUndo: false,
+        preMineSnapshot: null,
+        mineFullRevealed: false,
+        roundRecorded: false,
+        activeHint: null,
+        hintFeedbackMessage: null,
+        noticeToast: null,
+        generationSlow: false,
+        lastGameSummary: null,
+      });
+      startTimer();
+    },
+
+    startRandomEndgame: () => {
+      generationRequestCounter++;
+      resetTimer();
+      const endgame = generateRandomEndgameBoard();
+
+      set({
+        activePuzzleId: RANDOM_ENDGAME_ID,
+        randomEndgameBadge: endgame.skillBadge,
+        board: endgame.board,
         effectiveClicks: 0,
         usedHint: false,
         usedUndo: false,

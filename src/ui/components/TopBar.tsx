@@ -13,7 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from '../../engine/presets';
-import { REASONING_PUZZLES } from '../../engine/puzzles';
+import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
 import type { DifficultyId } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
 import { CeramicFlagIcon, CeramicMineIcon } from './Icons';
@@ -51,6 +51,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const setDifficulty = useGameStore((s) => s.setDifficulty);
   const newGame = useGameStore((s) => s.newGame);
   const startPuzzle = useGameStore((s) => s.startPuzzle);
+  const startRandomEndgame = useGameStore((s) => s.startRandomEndgame);
   const updateSettings = useGameStore((s) => s.updateSettings);
 
   const remainingMines = board.totalMines - board.flaggedCount;
@@ -379,7 +380,13 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => (activePuzzleId ? startPuzzle(activePuzzleId) : newGame())}
+            onClick={() =>
+              activePuzzleId === RANDOM_ENDGAME_ID
+                ? startRandomEndgame()
+                : activePuzzleId
+                  ? startPuzzle(activePuzzleId)
+                  : newGame()
+            }
             className="ceramic-btn px-3 sm:px-4 h-10 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
             title="重新开始一局 (快捷键 R)"
           >

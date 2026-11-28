@@ -1,9 +1,13 @@
 import React from 'react';
-import { Eye, Lightbulb, Pickaxe } from 'lucide-react';
+import { Eye, GraduationCap, Lightbulb, Pickaxe } from 'lucide-react';
 import { useGameStore } from '../../state/useGameStore';
 import { CeramicFlagIcon } from './Icons';
 
-export const ActionDock: React.FC = () => {
+interface ActionDockProps {
+  onOpenDojo?: () => void;
+}
+
+export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
   const boardStatus = useGameStore((s) => s.board.status);
   const isKidsMode = useGameStore((s) => s.settings.experienceMode === 'kids');
   const touchMode = useGameStore((s) => s.touchMode);
@@ -90,17 +94,37 @@ export const ActionDock: React.FC = () => {
         )}
       </div>
 
-      {/* Subtle ergonomic helper caption */}
-      <p
-        className="text-[11px] text-center leading-relaxed"
-        style={{ color: 'var(--text-muted)' }}
-      >
-        {boardStatus === 'idle'
-          ? '点击任意一块瓷砖开始——第一下保证安全并打开大片空白'
-          : isKidsMode
-            ? '悬停数字亮起 3×3 九宫格并显示心算提示 · 点击已标满红旗的数字一键快开 · 触屏长按插旗'
-            : '标准模式：左键翻格 · 右键插旗 · 点击已标满数字一键快开 · 快捷键 R 重开'}
-      </p>
+      {/* Subtle ergonomic helper caption + Kids Mode Dojo entry on idle */}
+      {isKidsMode && boardStatus === 'idle' && onOpenDojo ? (
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+          <span style={{ color: 'var(--text-muted)' }}>
+            点击任意一块瓷砖开局，或者
+          </span>
+          <button
+            type="button"
+            onClick={onOpenDojo}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold cursor-pointer transition-colors"
+            style={{
+              backgroundColor: 'var(--accent-teal-soft)',
+              color: 'var(--accent-teal)',
+            }}
+          >
+            <GraduationCap className="w-3.5 h-3.5" />
+            先去「推理道馆」30 秒练残局 →
+          </button>
+        </div>
+      ) : (
+        <p
+          className="text-[11px] text-center leading-relaxed"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          {boardStatus === 'idle'
+            ? '点击任意一块瓷砖开始——第一下保证安全并打开大片空白'
+            : isKidsMode
+              ? '悬停数字亮起 3×3 九宫格并显示心算提示 · 点击已标满红旗的数字一键快开 · 触屏长按插旗'
+              : '标准模式：左键翻格 · 右键插旗 · 点击已标满数字一键快开 · 快捷键 R 重开'}
+        </p>
+      )}
     </div>
   );
 };

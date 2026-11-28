@@ -1,4 +1,6 @@
-import { populateBoardWithMines, toggleMark } from './board';
+import { populateBoardWithMines, revealCell, toggleMark } from './board';
+import { generateMineLayout } from './generator';
+import { findReasoningStep } from './solver';
 import type { BoardState, PuzzleDefinition } from './types';
 
 function rc(row: number, col: number, cols: number): number {
@@ -14,10 +16,14 @@ function allExcept(cols: number, rows: number, hiddenCoords: Array<[number, numb
   return revealed;
 }
 
+export const RANDOM_ENDGAME_ID = '__random_endgame__';
+
 export const REASONING_PUZZLES: PuzzleDefinition[] = [
+  // Belt 1: 入门段 · 基础直觉 (L1)
   {
     id: 'dojo-01-corner-one',
     order: 1,
+    belt: 'starter',
     title: '拐角里的 1',
     skillBadge: '数满必雷',
     level: 'L1',
@@ -34,6 +40,7 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
   {
     id: 'dojo-02-flags-ready',
     order: 2,
+    belt: 'starter',
     title: '红旗凑齐啦',
     skillBadge: '标满安全',
     level: 'L1',
@@ -55,6 +62,7 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
   {
     id: 'dojo-03-chain-reaction',
     order: 3,
+    belt: 'starter',
     title: '一步一步连锁推',
     skillBadge: '数满 + 标满',
     level: 'L1',
@@ -70,8 +78,29 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
     ]),
   },
   {
-    id: 'dojo-04-classic-1-2',
+    id: 'dojo-04-corner-three',
     order: 4,
+    belt: 'starter',
+    title: '一排 3 颗雷',
+    skillBadge: '多雷数满',
+    level: 'L1',
+    goalSummary: '找到数字 3！数一数它周围只剩几个未翻开格子，一口气锁定 3 颗雷！',
+    cols: 5,
+    rows: 5,
+    mines: [rc(0, 0, 5), rc(0, 1, 5), rc(0, 2, 5)],
+    initialRevealed: allExcept(5, 5, [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+    ]),
+  },
+
+  // Belt 2: 进阶段 · 减法定律 (L2)
+  {
+    id: 'dojo-04-classic-1-2',
+    order: 5,
+    belt: 'intermediate',
     title: '经典的 1-2 定律',
     skillBadge: '对比减法',
     level: 'L2',
@@ -88,7 +117,8 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
   },
   {
     id: 'dojo-05-classic-1-1',
-    order: 5,
+    order: 6,
+    belt: 'intermediate',
     title: '经典的 1-1 墙角定律',
     skillBadge: '对比减法',
     level: 'L2',
@@ -105,7 +135,8 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
   },
   {
     id: 'dojo-06-pattern-1-2-1',
-    order: 6,
+    order: 7,
+    belt: 'intermediate',
     title: '1-2-1 夹击妙招',
     skillBadge: '对比减法',
     level: 'L2',
@@ -120,8 +151,31 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
     ]),
   },
   {
+    id: 'dojo-08-wall-1-2-3-2-1',
+    order: 8,
+    belt: 'intermediate',
+    title: '2-3 变身 1-2',
+    skillBadge: '化简减法',
+    level: 'L2',
+    goalSummary: '看到 2 和 3 别害怕！先把旁边已插好的小红旗减掉，它们就会变成你刚学会的 1-2 定律！',
+    cols: 4,
+    rows: 4,
+    mines: [rc(0, 1, 4), rc(0, 2, 4), rc(2, 0, 4)],
+    initialRevealed: allExcept(4, 4, [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [2, 0],
+    ]),
+    initialFlags: [rc(2, 0, 4)],
+  },
+
+  // Belt 3: 高手段 · 全局与综合思维 (L3 / 综合)
+  {
     id: 'dojo-07-global-count',
-    order: 7,
+    order: 9,
+    belt: 'master',
     title: '抬头看剩余雷数',
     skillBadge: '全局数雷',
     level: 'L3',
@@ -141,18 +195,14 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
   },
   {
     id: 'dojo-08-coupled-challenge',
-    order: 8,
-    title: '小侦探综合试炼',
+    order: 10,
+    belt: 'master',
+    title: '小侦探终极试炼',
     skillBadge: '综合推理',
     level: 'L2',
     goalSummary: '把学过的「数满必雷」「标满安全」和「对比减法」串起来，一口气拿下整盘！',
     cols: 6,
     rows: 5,
-    // Row 0 hidden: (0,0)=safe, (0,1)=mine, (0,2)=mine, (0,3)=safe, (0,4)=mine, (0,5)=safe
-    // Row 1 revealed: (1,0)=1, (1,1)=2, (1,2)=2, (1,3)=2, (1,4)=1, (1,5)=1
-    // Wait: (1,0)=1 sees {0,1}, (1,1)=2 sees {0,1,2} -> 1-2 deduces (0,2)=mine!
-    // Then (1,4)=1 sees {3,4,5}, (1,5)=1 sees {4,5} -> 1-1 deduces (0,3)=safe!
-    // Then cascading L1 reveals (0,0), (0,5) and flags (0,1), (0,4) -> 100% pure logic chain!
     mines: [rc(0, 1, 6), rc(0, 2, 6), rc(0, 4, 6)],
     initialRevealed: allExcept(6, 5, [
       [0, 0],
@@ -197,4 +247,90 @@ export function createPuzzleBoard(puzzle: PuzzleDefinition): BoardState {
   }
 
   return board;
+}
+
+export interface RandomEndgameResult {
+  board: BoardState;
+  skillBadge: string;
+  safeCellsLeft: number;
+}
+
+/**
+ * Generates an instant, 100% deterministically solvable 30-second endgame puzzle
+ * by fast-forwarding a certified No-Guess 8x8 board until only a crisp endgame frontier remains.
+ * Prefers snapshots whose next logical move is L2/L3 for richer reasoning practice.
+ */
+export function generateRandomEndgameBoard(): RandomEndgameResult {
+  const cols = 8;
+  const rows = 8;
+  const totalMines = 12;
+
+  let bestCandidate: RandomEndgameResult | null = null;
+  let bestScore = -1;
+
+  for (let seedAttempt = 0; seedAttempt < 6; seedAttempt++) {
+    const firstClick = Math.floor(Math.random() * (cols * rows));
+    const layout = generateMineLayout({
+      cols,
+      rows,
+      totalMines,
+      firstClickIndex: firstClick,
+      mode: 'no-guess',
+      timeBudgetMs: 250,
+    });
+    if (layout.degradedFromNoGuess) continue;
+
+    let board = populateBoardWithMines(cols, rows, layout.mineIndices, firstClick, false);
+    board = revealCell(board, firstClick).board;
+
+    let guard = 0;
+    while (board.status === 'playing' && guard < 80) {
+      const safeLeft = board.safeCellsTotal - board.revealedCount;
+      const step = findReasoningStep(board, { checkWrongFlags: false });
+      if (!step) break;
+
+      if (safeLeft >= 3 && safeLeft <= 10) {
+        const tierScore = step.level === 'L3' ? 30 : step.level === 'L2' ? 20 : 10;
+        const sizeSweetSpot = safeLeft >= 4 && safeLeft <= 7 ? 5 : 0;
+        const score = tierScore + sizeSweetSpot;
+        if (score > bestScore) {
+          bestScore = score;
+          // Zero out ripple waves so initial render looks settled
+          const settledCells = board.cells.map((c) => ({ ...c, wave: 0 }));
+          bestCandidate = {
+            board: { ...board, cells: settledCells, lastActionIndex: null },
+            skillBadge: step.techniqueLabel,
+            safeCellsLeft: safeLeft,
+          };
+          if (tierScore >= 20 && sizeSweetSpot > 0) {
+            return bestCandidate;
+          }
+        }
+      }
+
+      if (safeLeft <= 3) break;
+
+      // Advance one logical step
+      for (const target of step.targetCells) {
+        if (step.action === 'flag') {
+          board = toggleMark(board, target, false).board;
+        } else {
+          board = revealCell(board, target).board;
+        }
+        if (board.status !== 'playing') break;
+      }
+      guard++;
+    }
+  }
+
+  if (bestCandidate) return bestCandidate;
+
+  // Deterministic fallback if all random seeds solved in a single opening
+  const fallback = REASONING_PUZZLES[REASONING_PUZZLES.length - 1];
+  const fallbackBoard = createPuzzleBoard(fallback);
+  return {
+    board: fallbackBoard,
+    skillBadge: fallback.skillBadge,
+    safeCellsLeft: fallbackBoard.safeCellsTotal - fallbackBoard.revealedCount,
+  };
 }

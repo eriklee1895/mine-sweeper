@@ -185,7 +185,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Tactile Bottom Control Dock */}
-      <ActionDock />
+      <ActionDock onOpenDojo={() => setDojoOpen(true)} />
 
       {/* Modals */}
       <PuzzleModal open={dojoOpen} onClose={() => setDojoOpen(false)} />
