@@ -56,6 +56,7 @@ export function createDefaultPersistedData(): PersistedData {
     stats,
     coachTechniques: createEmptyCoachTechniques(),
     completedPuzzles: [],
+    unlockedBadges: [],
   };
 }
 
@@ -127,6 +128,9 @@ export function loadPersistedData(): PersistedData {
     const completedPuzzles = Array.isArray(parsed.completedPuzzles)
       ? parsed.completedPuzzles.filter((id): id is string => typeof id === 'string')
       : [];
+    const unlockedBadges = Array.isArray(parsed.unlockedBadges)
+      ? parsed.unlockedBadges.filter((id): id is string => typeof id === 'string')
+      : [];
 
     return {
       version: 1,
@@ -134,6 +138,7 @@ export function loadPersistedData(): PersistedData {
       stats,
       coachTechniques,
       completedPuzzles,
+      unlockedBadges,
     };
   } catch {
     return defaults;

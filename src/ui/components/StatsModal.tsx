@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { Award, Brain, Flame, Trash2, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Award, Brain, Flame, Lock, Sparkles, Trash2, X } from 'lucide-react';
+import { evaluateBadges } from '../../engine/badges';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from '../../engine/presets';
 import type { LearnableTechnique } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
-import { CoachOwlAvatar } from './Icons';
+import { CeramicBadgeImage, CoachOwlAvatar } from './Icons';
 
 interface StatsModalProps {
   open: boolean;
@@ -30,10 +31,18 @@ function formatTimeMs(ms: number | null): string {
 export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
   const stats = useGameStore((s) => s.stats);
   const coachTechniques = useGameStore((s) => s.coachTechniques);
+  const completedPuzzles = useGameStore((s) => s.completedPuzzles);
   const resetStats = useGameStore((s) => s.resetStats);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const badges = useMemo(
+    () => evaluateBadges({ stats, coachTechniques, completedPuzzles }),
+    [stats, coachTechniques, completedPuzzles],
+  );
+
   if (!open) return null;
+
+  const unlockedCount = badges.filter((b) => b.unlocked).length;
 
   let totalWins = 0;
   let totalIndependent = 0;
@@ -80,6 +89,91 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Ceramic Detective Badge Wall */}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <h3
+              className="text-xs font-bold flex items-center gap-1.5"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent-amber)' }} />
+              推理小侦探 · 陶瓷勋章墙
+            </h3>
+            <span
+              className="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full"
+              style={{
+                backgroundColor:
+                  unlockedCount === badges.length
+                    ? 'var(--accent-safe-soft)'
+                    : 'var(--accent-amber-soft)',
+                color:
+                  unlockedCount === badges.length
+                    ? 'var(--accent-safe)'
+                    : 'var(--accent-amber)',
+              }}
+            >
+              已点亮 {unlockedCount} / {badges.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {badges.map((badge) => (
+              <div
+                key={badge.id}
+                title={badge.unlockRule}
+                className="rounded-2xl p-3 flex flex-col items-center text-center gap-1.5 transition-all"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: `1.5px solid ${
+                    badge.unlocked ? 'var(--accent-amber)' : 'var(--border-subtle)'
+                  }`,
+                }}
+              >
+                <div className="relative flex items-center justify-center">
+                  <CeramicBadgeImage
+                    imageFile={badge.imageFile}
+                    alt={badge.title}
+                    unlocked={badge.unlocked}
+                    className="w-16 h-16"
+                  />
+                  {!badge.unlocked && (
+                    <span
+                      className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <Lock className="w-2.5 h-2.5" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-xs font-extrabold leading-tight">{badge.title}</div>
+                <div
+                  className="text-[10px] leading-snug line-clamp-2"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {badge.unlocked ? badge.subtitle : badge.unlockRule}
+                </div>
+
+                <span
+                  className="mt-auto text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: badge.unlocked
+                      ? 'var(--accent-safe-soft)'
+                      : 'var(--bg-tray)',
+                    color: badge.unlocked ? 'var(--accent-safe)' : 'var(--text-muted)',
+                  }}
+                >
+                  {badge.progressText}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Summary hero tiles */}

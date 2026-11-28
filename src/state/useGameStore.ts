@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
+import { evaluateBadges, findNewlyUnlockedBadges, type EvaluatedBadge } from '../engine/badges';
 import {
   chordCell,
   cloneBoard,
@@ -45,6 +46,7 @@ export interface LastGameSummary {
   independent: boolean;
   usedHint: boolean;
   usedUndo: boolean;
+  newlyUnlockedBadges: EvaluatedBadge[];
 }
 
 interface GameStoreState {
@@ -52,6 +54,7 @@ interface GameStoreState {
   stats: Record<DifficultyId, DifficultyStats>;
   coachTechniques: CoachTechniqueCounts;
   completedPuzzles: string[];
+  unlockedBadges: string[];
   activePuzzleId: string | null;
   randomEndgameBadge: string | null;
   board: BoardState;
@@ -119,7 +122,10 @@ function getCurrentElapsedMs(): number {
 }
 
 function persistSnapshot(
-  state: Pick<GameStoreState, 'settings' | 'stats' | 'coachTechniques' | 'completedPuzzles'>,
+  state: Pick<
+    GameStoreState,
+    'settings' | 'stats' | 'coachTechniques' | 'completedPuzzles' | 'unlockedBadges'
+  >,
 ) {
   savePersistedData({
     version: 1,
@@ -127,6 +133,7 @@ function persistSnapshot(
     stats: state.stats,
     coachTechniques: state.coachTechniques,
     completedPuzzles: state.completedPuzzles,
+    unlockedBadges: state.unlockedBadges,
   });
 }
 
@@ -172,6 +179,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       stats: nextStats,
       coachTechniques: state.coachTechniques,
       completedPuzzles: state.completedPuzzles,
+      unlockedBadges: state.unlockedBadges,
     });
   };
 
@@ -186,6 +194,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const nextCompleted = alreadyDone
         ? state.completedPuzzles
         : [...state.completedPuzzles, state.activePuzzleId];
+
+      const evaluated = evaluateBadges({
+        stats: state.stats,
+        coachTechniques: state.coachTechniques,
+        completedPuzzles: nextCompleted,
+      });
+      const newlyUnlockedBadges = findNewlyUnlockedBadges(state.unlockedBadges, evaluated);
+      const nextUnlockedBadges = Array.from(
+        new Set([...state.unlockedBadges, ...newlyUnlockedBadges.map((b) => b.id)]),
+      );
+
       const summary: LastGameSummary = {
         threeBV: board.threeBV,
         threeBVs: compute3BVPerSecond(board.threeBV, finalElapsedMs),
@@ -195,18 +214,21 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         independent,
         usedHint: state.usedHint,
         usedUndo: state.usedUndo,
+        newlyUnlockedBadges,
       };
       set({
         completedPuzzles: nextCompleted,
+        unlockedBadges: nextUnlockedBadges,
         roundRecorded: true,
         lastGameSummary: summary,
       });
-      if (!alreadyDone) {
+      if (!alreadyDone || newlyUnlockedBadges.length > 0) {
         persistSnapshot({
           settings: state.settings,
           stats: state.stats,
           coachTechniques: state.coachTechniques,
           completedPuzzles: nextCompleted,
+          unlockedBadges: nextUnlockedBadges,
         });
       }
       return;
@@ -237,6 +259,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       },
     };
 
+    const evaluated = evaluateBadges({
+      stats: nextStats,
+      coachTechniques: state.coachTechniques,
+      completedPuzzles: state.completedPuzzles,
+    });
+    const newlyUnlockedBadges = findNewlyUnlockedBadges(state.unlockedBadges, evaluated);
+    const nextUnlockedBadges = Array.from(
+      new Set([...state.unlockedBadges, ...newlyUnlockedBadges.map((b) => b.id)]),
+    );
+
     const summary: LastGameSummary = {
       threeBV: board.threeBV,
       threeBVs,
@@ -246,10 +278,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       independent,
       usedHint: state.usedHint,
       usedUndo: state.usedUndo,
+      newlyUnlockedBadges,
     };
 
     set({
       stats: nextStats,
+      unlockedBadges: nextUnlockedBadges,
       roundRecorded: true,
       lastGameSummary: summary,
     });
@@ -259,6 +293,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       stats: nextStats,
       coachTechniques: state.coachTechniques,
       completedPuzzles: state.completedPuzzles,
+      unlockedBadges: nextUnlockedBadges,
     });
   };
 
@@ -267,6 +302,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     stats: initialPersisted.stats,
     coachTechniques: initialPersisted.coachTechniques,
     completedPuzzles: initialPersisted.completedPuzzles,
+    unlockedBadges: initialPersisted.unlockedBadges,
     activePuzzleId: null,
     randomEndgameBadge: null,
     board: createEmptyBoard(initialConfig.cols, initialConfig.rows, initialConfig.mines),
@@ -327,6 +363,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           stats: latest.stats,
           coachTechniques: latest.coachTechniques,
           completedPuzzles: latest.completedPuzzles,
+          unlockedBadges: latest.unlockedBadges,
         });
       }
     },
@@ -406,6 +443,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         stats: state.stats,
         coachTechniques: state.coachTechniques,
         completedPuzzles: state.completedPuzzles,
+        unlockedBadges: state.unlockedBadges,
       });
       get().newGame('custom');
     },
@@ -787,6 +825,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           stats: latest.stats,
           coachTechniques: latest.coachTechniques,
           completedPuzzles: latest.completedPuzzles,
+          unlockedBadges: latest.unlockedBadges,
         });
       }
     },
@@ -830,6 +869,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         stats: state.stats,
         coachTechniques: state.coachTechniques,
         completedPuzzles: state.completedPuzzles,
+        unlockedBadges: state.unlockedBadges,
       });
 
       if (switchingToStandard && state.activePuzzleId !== null) {
@@ -855,6 +895,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         stats: freshStats,
         coachTechniques: freshCoach,
         completedPuzzles: state.completedPuzzles,
+        unlockedBadges: state.unlockedBadges,
       });
     },
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  BarChart3,
+  Award,
   BookOpen,
   Clock,
   GraduationCap,
@@ -12,6 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { evaluateBadges } from '../../engine/badges';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from '../../engine/presets';
 import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
 import type { DifficultyId } from '../../engine/types';
@@ -41,6 +42,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCustom,
 }) => {
   const settings = useGameStore((s) => s.settings);
+  const stats = useGameStore((s) => s.stats);
+  const coachTechniques = useGameStore((s) => s.coachTechniques);
   const board = useGameStore((s) => s.board);
   const activePuzzleId = useGameStore((s) => s.activePuzzleId);
   const completedPuzzles = useGameStore((s) => s.completedPuzzles);
@@ -57,6 +60,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const remainingMines = board.totalMines - board.flaggedCount;
   const isKidsMode = settings.experienceMode === 'kids';
   const dojoDoneCount = REASONING_PUZZLES.filter((p) => completedPuzzles.includes(p.id)).length;
+  const unlockedBadgeCount = evaluateBadges({ stats, coachTechniques, completedPuzzles }).filter(
+    (b) => b.unlocked,
+  ).length;
 
   const handleSelectDifficulty = (id: DifficultyId) => {
     if (id === 'custom') {
@@ -218,12 +224,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenStats}
-            className="ceramic-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-            title="成长统计与纪录"
-            aria-label="成长统计与纪录"
+            className="ceramic-btn h-9 px-2.5 rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+            style={{ color: unlockedBadgeCount > 0 ? 'var(--accent-amber)' : 'var(--text-secondary)' }}
+            title="陶瓷勋章墙与成长统计"
+            aria-label="陶瓷勋章墙与成长统计"
           >
-            <BarChart3 className="w-4 h-4" />
+            <Award className="w-4 h-4" />
+            {unlockedBadgeCount > 0 && (
+              <span className="text-[11px] font-extrabold tabular-nums">{unlockedBadgeCount}</span>
+            )}
           </button>
 
           <button

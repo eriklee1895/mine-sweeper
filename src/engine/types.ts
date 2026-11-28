@@ -170,4 +170,5 @@ export interface PersistedData {
   stats: Record<DifficultyId, DifficultyStats>;
   coachTechniques: CoachTechniqueCounts;
   completedPuzzles: string[];
+  unlockedBadges: string[];
 }

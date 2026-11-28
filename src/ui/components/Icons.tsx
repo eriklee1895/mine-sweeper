@@ -36,3 +36,21 @@ export const CoachOwlAvatar: React.FC<{
     className={`object-contain select-none shrink-0 drop-shadow-[0_4px_8px_rgba(40,30,18,0.16)] ${className}`}
   />
 );
+
+export const CeramicBadgeImage: React.FC<{
+  imageFile: string;
+  alt: string;
+  unlocked: boolean;
+  className?: string;
+}> = ({ imageFile, alt, unlocked, className = 'w-16 h-16' }) => (
+  <img
+    src={assetUrl(imageFile)}
+    alt={alt}
+    draggable={false}
+    className={`object-contain select-none shrink-0 transition-all duration-300 ${
+      unlocked
+        ? 'drop-shadow-[0_4px_8px_rgba(40,30,18,0.22)]'
+        : 'grayscale opacity-35 brightness-95'
+    } ${className}`}
+  />
+);

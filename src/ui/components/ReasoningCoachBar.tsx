@@ -16,7 +16,7 @@ import { DIFFICULTY_PRESETS } from '../../engine/presets';
 import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
 import type { DifficultyId, MathFormulaHint } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
-import { CoachOwlAvatar } from './Icons';
+import { CeramicBadgeImage, CoachOwlAvatar } from './Icons';
 
 interface ReasoningCoachBarProps {
   onOpenDojo?: () => void;
@@ -269,6 +269,42 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
               )}
             </div>
           </div>
+
+          {/* Newly Unlocked Ceramic Badge Celebration Strip */}
+          {lastGameSummary.newlyUnlockedBadges.length > 0 && (
+            <div
+              className="rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-3"
+              style={{
+                backgroundColor: 'var(--accent-amber-soft)',
+                border: '1px solid var(--accent-amber)',
+              }}
+            >
+              <span
+                className="text-xs font-extrabold flex items-center gap-1"
+                style={{ color: 'var(--accent-amber)' }}
+              >
+                <Sparkles className="w-4 h-4" />
+                点亮新陶瓷勋章！
+              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {lastGameSummary.newlyUnlockedBadges.map((badge) => (
+                  <div
+                    key={badge.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl"
+                    style={{ backgroundColor: 'var(--bg-surface)' }}
+                  >
+                    <CeramicBadgeImage
+                      imageFile={badge.imageFile}
+                      alt={badge.title}
+                      unlocked={true}
+                      className="w-7 h-7"
+                    />
+                    <span className="text-xs font-bold">{badge.title}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
     );
