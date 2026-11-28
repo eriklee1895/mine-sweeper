@@ -14,6 +14,7 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
 }) => {
   const cols = useGameStore((s) => s.board.cols);
   const rows = useGameStore((s) => s.board.rows);
+  const isKidsMode = useGameStore((s) => s.settings.experienceMode === 'kids');
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState(
@@ -64,9 +65,10 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
   }, [cols, rows]);
 
   // Compute comfortable tactile cell size respecting both viewport width and height
+  const heightReserve = isKidsMode ? 316 : 288;
   const cellSize = useMemo(() => {
     const usableW = Math.max(280, viewportWidth - 36);
-    const usableH = Math.max(260, viewportHeight - 280);
+    const usableH = Math.max(250, viewportHeight - heightReserve);
     const gapAllowanceW = cols * 4 + 24;
     const gapAllowanceH = rows * 4 + 24;
     const byWidth = Math.floor((usableW - gapAllowanceW) / cols);
@@ -83,7 +85,7 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
       return Math.min(35, Math.max(24, fitted));
     }
     return Math.min(31, Math.max(24, byWidth));
-  }, [cols, rows, viewportWidth, viewportHeight]);
+  }, [cols, rows, viewportWidth, viewportHeight, heightReserve]);
 
   const gapPx = cellSize >= 42 ? 6 : cellSize >= 32 ? 4 : 3;
   const padPx = cellSize >= 42 ? 12 : 8;
@@ -96,7 +98,7 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
 
   const handleFitScreen = () => {
     const availableW = Math.max(260, viewportWidth - 28);
-    const availableH = Math.max(260, viewportHeight - 280);
+    const availableH = Math.max(250, viewportHeight - heightReserve);
     const ratio = Math.min(availableW / boardNaturalWidth, availableH / boardNaturalHeight, 1);
     setScale(clampScale(ratio));
     setOffset({ x: 0, y: 0 });
@@ -192,6 +194,15 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
     dragRef.current.active = false;
   };
 
+  // Suppress accidental tile clicks right after a touch/mouse pan gesture
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragRef.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      dragRef.current.moved = false;
+    }
+  };
+
   return (
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 flex flex-col items-center gap-2">
       <div
@@ -204,6 +215,7 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        onClickCapture={handleClickCapture}
         className={`w-full relative flex justify-center py-2 ${
           overflows ? 'overflow-auto' : 'overflow-visible'
         }`}

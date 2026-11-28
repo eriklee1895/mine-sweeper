@@ -560,6 +560,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         soundEngine.playWin();
         set({
           board: outcome.board,
+          draftMarks: {},
           effectiveClicks: nextClicks,
           activeHint: null,
           hintFeedbackMessage: null,
@@ -699,6 +700,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         soundEngine.playWin();
         set({
           board: outcome.board,
+          draftMarks: {},
           effectiveClicks: nextClicks,
           activeHint: null,
           hintFeedbackMessage: null,
@@ -886,16 +888,25 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         freshStats[id] = createEmptyDifficultyStats();
       }
       const freshCoach = createEmptyCoachTechniques();
+      const recomputedUnlocked = evaluateBadges({
+        stats: freshStats,
+        coachTechniques: freshCoach,
+        completedPuzzles: state.completedPuzzles,
+      })
+        .filter((b) => b.unlocked)
+        .map((b) => b.id);
+
       set({
         stats: freshStats,
         coachTechniques: freshCoach,
+        unlockedBadges: recomputedUnlocked,
       });
       persistSnapshot({
         settings: state.settings,
         stats: freshStats,
         coachTechniques: freshCoach,
         completedPuzzles: state.completedPuzzles,
-        unlockedBadges: state.unlockedBadges,
+        unlockedBadges: recomputedUnlocked,
       });
     },
 

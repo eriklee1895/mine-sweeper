@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { RANDOM_ENDGAME_ID } from '../engine/puzzles';
 import { useGameStore } from '../state/useGameStore';
 import { ActionDock } from './components/ActionDock';
 import { BoardViewport } from './components/BoardViewport';
@@ -18,13 +19,17 @@ export const App: React.FC = () => {
   const dismissNotice = useGameStore((s) => s.dismissNotice);
   const handleReveal = useGameStore((s) => s.handleReveal);
   const handleToggleMark = useGameStore((s) => s.handleToggleMark);
+  const handleToggleDraft = useGameStore((s) => s.handleToggleDraft);
   const handleChord = useGameStore((s) => s.handleChord);
+  const activePuzzleId = useGameStore((s) => s.activePuzzleId);
   const touchMode = useGameStore((s) => s.touchMode);
   const setTouchMode = useGameStore((s) => s.setTouchMode);
   const isKidsMode = useGameStore((s) => s.settings.experienceMode === 'kids');
   const requestHint = useGameStore((s) => s.requestHint);
   const clearHint = useGameStore((s) => s.clearHint);
   const newGame = useGameStore((s) => s.newGame);
+  const startPuzzle = useGameStore((s) => s.startPuzzle);
+  const startRandomEndgame = useGameStore((s) => s.startRandomEndgame);
 
   const [dojoOpen, setDojoOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -75,7 +80,13 @@ export const App: React.FC = () => {
       const key = e.key.toLowerCase();
       if (key === 'r' && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
-        newGame();
+        if (activePuzzleId === RANDOM_ENDGAME_ID) {
+          startRandomEndgame();
+        } else if (activePuzzleId) {
+          startPuzzle(activePuzzleId);
+        } else {
+          newGame();
+        }
         return;
       }
       if (key === 'h') {
@@ -122,6 +133,8 @@ export const App: React.FC = () => {
           const cell = board.cells[focusedIndex];
           if (cell?.revealed && cell.adjacentMines > 0) {
             handleChord(focusedIndex);
+          } else if (touchMode === 'draft' && isKidsMode) {
+            handleToggleDraft(focusedIndex);
           } else {
             void handleReveal(focusedIndex);
           }
@@ -137,6 +150,7 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activePuzzleId,
     anyModalOpen,
     board.cells,
     board.cols,
@@ -145,11 +159,14 @@ export const App: React.FC = () => {
     focusedIndex,
     handleChord,
     handleReveal,
+    handleToggleDraft,
     handleToggleMark,
     isKidsMode,
     newGame,
     requestHint,
     setTouchMode,
+    startPuzzle,
+    startRandomEndgame,
     touchMode,
   ]);
 

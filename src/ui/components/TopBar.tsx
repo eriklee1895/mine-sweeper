@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Award,
   BookOpen,
@@ -59,10 +59,16 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   const remainingMines = board.totalMines - board.flaggedCount;
   const isKidsMode = settings.experienceMode === 'kids';
-  const dojoDoneCount = REASONING_PUZZLES.filter((p) => completedPuzzles.includes(p.id)).length;
-  const unlockedBadgeCount = evaluateBadges({ stats, coachTechniques, completedPuzzles }).filter(
-    (b) => b.unlocked,
-  ).length;
+  const dojoDoneCount = useMemo(
+    () => REASONING_PUZZLES.filter((p) => completedPuzzles.includes(p.id)).length,
+    [completedPuzzles],
+  );
+  const unlockedBadgeCount = useMemo(
+    () =>
+      evaluateBadges({ stats, coachTechniques, completedPuzzles }).filter((b) => b.unlocked)
+        .length,
+    [stats, coachTechniques, completedPuzzles],
+  );
 
   const handleSelectDifficulty = (id: DifficultyId) => {
     if (id === 'custom') {

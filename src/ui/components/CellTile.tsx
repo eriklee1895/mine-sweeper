@@ -80,7 +80,13 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         return;
       }
 
-      if (e.pointerType === 'touch' && boardStatus === 'playing' && !cell.revealed) {
+      // Never trigger touch long-press reveal in draft mode so scratchpad stays 100% mine-safe
+      if (
+        e.pointerType === 'touch' &&
+        boardStatus === 'playing' &&
+        !cell.revealed &&
+        touchMode !== 'draft'
+      ) {
         pointerStartRef.current = { x: e.clientX, y: e.clientY };
         longPressFiredRef.current = false;
         setPressingLong(true);
@@ -213,7 +219,11 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         ? `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，已插小红旗`
         : cell.mark === 'question'
           ? `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，疑问标记`
-          : `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，未翻开`;
+          : draftMark === 'mine'
+            ? `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，草稿假设是雷`
+            : draftMark === 'safe'
+              ? `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，草稿假设安全`
+              : `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，未翻开`;
 
     return (
       <button
