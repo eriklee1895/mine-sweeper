@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mine-sweeper-fawn.vercel.app"><strong>立即在线试玩 · Play Online →</strong></a>
+  <a href="https://mine-sweeper-for-kids.vercel.app"><strong>立即在线试玩 · Play Online →</strong></a>
 </p>
 
 ---
