@@ -4,6 +4,8 @@ import { CeramicFlagIcon, CeramicMineIcon } from './Icons';
 
 export type CellHintRole =
   | 'none'
+  | 'spotlight-primary'
+  | 'spotlight-secondary'
   | 'primary-clue'
   | 'secondary-clue'
   | 'shared'
@@ -26,6 +28,7 @@ interface CellTileProps {
   isDraftConflict: boolean;
   hintActive: boolean;
   hintRole: CellHintRole;
+  spotlightLabel: string;
   isWrongFlagOnLoss: boolean;
   onReveal: (index: number) => void;
   onToggleMark: (index: number) => void;
@@ -50,6 +53,7 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
     isDraftConflict,
     hintActive,
     hintRole,
+    spotlightLabel,
     isWrongFlagOnLoss,
     onReveal,
     onToggleMark,
@@ -184,24 +188,28 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
     const fontSizePx = Math.max(13, Math.round(cellSize * 0.52));
     const iconSizePx = Math.max(18, Math.round(cellSize * 0.74));
 
-    const isDimmed = hintActive && hintRole === 'none';
+    const isDimmed = hintActive && hintRole === 'none' && !isNeighborFocused;
 
     const hintClass =
-      hintRole === 'primary-clue'
-        ? 'tile-hint-primary'
-        : hintRole === 'secondary-clue'
-          ? 'tile-hint-secondary'
-          : hintRole === 'shared'
-            ? 'tile-hint-shared'
-            : hintRole === 'focus'
-              ? 'tile-hint-focus'
-              : hintRole === 'target-safe'
-                ? 'tile-hint-target-safe'
-                : hintRole === 'target-mine'
-                  ? 'tile-hint-target-mine'
-                  : hintRole === 'target-unflag'
-                    ? 'tile-hint-target-unflag'
-                    : '';
+      hintRole === 'spotlight-primary'
+        ? 'tile-hint-spotlight-primary'
+        : hintRole === 'spotlight-secondary'
+          ? 'tile-hint-spotlight-secondary'
+          : hintRole === 'primary-clue'
+            ? 'tile-hint-primary'
+            : hintRole === 'secondary-clue'
+              ? 'tile-hint-secondary'
+              : hintRole === 'shared'
+                ? 'tile-hint-shared'
+                : hintRole === 'focus'
+                  ? 'tile-hint-focus'
+                  : hintRole === 'target-safe'
+                    ? 'tile-hint-target-safe'
+                    : hintRole === 'target-mine'
+                      ? 'tile-hint-target-mine'
+                      : hintRole === 'target-unflag'
+                        ? 'tile-hint-target-unflag'
+                        : '';
 
     const baseStateClass = cell.exploded
       ? 'tile-exploded'
@@ -326,6 +334,22 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
             <CeramicFlagIcon className="w-full h-full" />
           </span>
         ) : null}
+
+        {/* Stage 1 Detective Spotlight Corner Badge (A / B / ★) */}
+        {spotlightLabel && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center text-[9px] font-black text-white shadow-sm pointer-events-none"
+            style={{
+              backgroundColor:
+                hintRole === 'spotlight-secondary' || hintRole === 'secondary-clue'
+                  ? 'var(--accent-teal)'
+                  : 'var(--accent-amber)',
+            }}
+          >
+            {spotlightLabel}
+          </span>
+        )}
 
         {/* Touch Long-Press Circular Feedback */}
         {pressingLong && (

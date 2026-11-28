@@ -91,7 +91,7 @@ export const App: React.FC = () => {
       }
       if (key === 'h') {
         e.preventDefault();
-        requestHint();
+        requestHint(focusedIndex);
         return;
       }
       if (key === 'p' && isKidsMode) {

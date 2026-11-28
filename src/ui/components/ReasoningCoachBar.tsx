@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Compass,
   Dices,
   Eye,
   GraduationCap,
@@ -83,11 +84,14 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
   const activePuzzleId = useGameStore((s) => s.activePuzzleId);
   const randomEndgameBadge = useGameStore((s) => s.randomEndgameBadge);
   const activeHint = useGameStore((s) => s.activeHint);
+  const coachCelebration = useGameStore((s) => s.coachCelebration);
   const hintFeedbackMessage = useGameStore((s) => s.hintFeedbackMessage);
   const mineFullRevealed = useGameStore((s) => s.mineFullRevealed);
   const lastGameSummary = useGameStore((s) => s.lastGameSummary);
   const requestHint = useGameStore((s) => s.requestHint);
+  const jumpToHintReveal = useGameStore((s) => s.jumpToHintReveal);
   const clearHint = useGameStore((s) => s.clearHint);
+  const dismissCoachCelebration = useGameStore((s) => s.dismissCoachCelebration);
   const undoMineHit = useGameStore((s) => s.undoMineHit);
   const revealAllOnLoss = useGameStore((s) => s.revealAllOnLoss);
   const newGame = useGameStore((s) => s.newGame);
@@ -394,11 +398,13 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
     );
   }
 
-  // 3. Active Two-Step Interactive Reasoning Coach Card
+  // 3. Active 3-Stage Progressive Detective Coach Card (Spotlight -> Clue/Quiz -> Reveal)
   if (activeHint) {
     const { stage, step } = activeHint;
+    const isSpotlight = stage === 'spotlight';
     const isReveal = stage === 'reveal';
     const hasSecondary = step.secondaryClueCells.length > 0;
+    const stageOrder = isSpotlight ? 1 : stage === 'clue' ? 2 : 3;
     const owlMood =
       quizState === 'correct' ? 'win' : quizState === 'wrong' ? 'comfort' : 'think';
 
@@ -407,12 +413,18 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
       if (optionId === step.quiz.correctId) {
         setQuizState('correct');
         soundEngine.playWin();
-        requestHint();
+        jumpToHintReveal();
       } else {
         setQuizState('wrong');
         soundEngine.playUnflag();
       }
     };
+
+    const stepperItems = [
+      { n: 1, label: '探照灯指路' },
+      { n: 2, label: '思路问答' },
+      { n: 3, label: '揭晓结论' },
+    ];
 
     return (
       <section aria-live="polite" className="w-full max-w-2xl mx-auto px-3 sm:px-6">
@@ -423,35 +435,75 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
               ? step.action === 'reveal'
                 ? 'var(--accent-safe)'
                 : 'var(--accent-mine)'
-              : 'var(--accent-amber)',
+              : isSpotlight
+                ? 'var(--accent-teal)'
+                : 'var(--accent-amber)',
           }}
         >
-          {/* Header badges */}
+          {/* Header: Detective badge + 3-stage stepper + close */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold"
                 style={{
-                  backgroundColor: 'var(--accent-amber-soft)',
-                  color: 'var(--accent-amber)',
+                  backgroundColor: isSpotlight
+                    ? 'var(--accent-teal-soft)'
+                    : 'var(--accent-amber-soft)',
+                  color: isSpotlight ? 'var(--accent-teal)' : 'var(--accent-amber)',
                 }}
               >
-                <Lightbulb className="w-3.5 h-3.5" />
-                {step.techniqueLabel}
-              </span>
-              <span
-                className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: isReveal ? 'var(--accent-safe-soft)' : 'var(--bg-tray)',
-                  color: isReveal ? 'var(--accent-safe)' : 'var(--text-secondary)',
-                }}
-              >
-                {isReveal ? '第 2 步 · 推理结论' : '第 1 步 · 先自己想想'}
+                {isSpotlight ? (
+                  <Compass className="w-3.5 h-3.5" />
+                ) : (
+                  <Lightbulb className="w-3.5 h-3.5" />
+                )}
+                {isSpotlight ? step.spotlightBadge : step.techniqueLabel}
               </span>
 
-              {/* Visual ring legend */}
+              {/* Compact 3-Step Detective Progress Stepper */}
+              <div className="flex items-center gap-1 text-[11px] font-semibold">
+                {stepperItems.map((item, i) => {
+                  const isCurrent = stageOrder === item.n;
+                  const isDone = stageOrder > item.n;
+                  return (
+                    <React.Fragment key={item.n}>
+                      <span
+                        className="px-2 py-0.5 rounded-full transition-colors"
+                        style={{
+                          backgroundColor: isCurrent
+                            ? isReveal
+                              ? 'var(--accent-safe-soft)'
+                              : isSpotlight
+                                ? 'var(--accent-teal-soft)'
+                                : 'var(--accent-amber-soft)'
+                            : isDone
+                              ? 'var(--bg-tray)'
+                              : 'transparent',
+                          color: isCurrent
+                            ? isReveal
+                              ? 'var(--accent-safe)'
+                              : isSpotlight
+                                ? 'var(--accent-teal)'
+                                : 'var(--accent-amber)'
+                            : isDone
+                              ? 'var(--text-secondary)'
+                              : 'var(--text-muted)',
+                          opacity: isCurrent || isDone ? 1 : 0.65,
+                        }}
+                      >
+                        {isDone ? '✓' : `${item.n}.`} {item.label}
+                      </span>
+                      {i < stepperItems.length - 1 && (
+                        <span style={{ color: 'var(--text-muted)', opacity: 0.5 }}>›</span>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              {/* Visual ring legend (shown in Stage 2/3, or A/B pair legend in Stage 1) */}
               <div
-                className="hidden sm:flex items-center gap-2.5 text-[11px] ml-1"
+                className="hidden md:flex items-center gap-2.5 text-[11px] ml-1"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {step.primaryClueCells.length > 0 && (
@@ -460,7 +512,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                       className="w-2.5 h-2.5 rounded-full border-2"
                       style={{ borderColor: 'var(--accent-amber)' }}
                     />
-                    主依据
+                    {hasSecondary ? '搭档 A' : isSpotlight ? '起手数字' : '主依据'}
                   </span>
                 )}
                 {hasSecondary && (
@@ -469,10 +521,10 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                       className="w-2.5 h-2.5 rounded-full border-2"
                       style={{ borderColor: 'var(--accent-teal)' }}
                     />
-                    对比依据
+                    {isSpotlight ? '搭档 B' : '对比依据'}
                   </span>
                 )}
-                {step.sharedCells.length > 0 && (
+                {!isSpotlight && step.sharedCells.length > 0 && (
                   <span className="inline-flex items-center gap-1">
                     <span
                       className="w-2.5 h-2.5 rounded border border-dashed"
@@ -487,7 +539,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
             <button
               type="button"
               onClick={clearHint}
-              className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
               style={{ color: 'var(--text-muted)' }}
               aria-label="关闭推理提示"
             >
@@ -495,7 +547,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
             </button>
           </div>
 
-          {/* Body: Step-by-step guided thinking + Interactive Quiz OR Conclusion */}
+          {/* Body: Stage 1 Spotlight OR Stage 2 Clue + Quiz OR Stage 3 Conclusion */}
           <div className="flex items-start gap-3">
             <CoachOwlAvatar
               mood={owlMood}
@@ -506,7 +558,40 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
               {/* Visual Grade-2/3 Math Equation Card */}
               {step.mathFormula && isReveal && <FormulaPill formula={step.mathFormula} />}
 
-              {!isReveal ? (
+              {isSpotlight ? (
+                <>
+                  <p
+                    className="text-xs sm:text-[13.5px] leading-relaxed font-semibold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {step.spotlightPrompt}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      ✨ 自己推出来直接点棋盘，猫头鹰会为你欢呼哦！
+                    </span>
+                    <div className="flex items-center gap-2 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => requestHint()}
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
+                        style={{ backgroundColor: 'var(--accent-amber)' }}
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        还是没思路，教我怎么想
+                      </button>
+                      <button
+                        type="button"
+                        onClick={jumpToHintReveal}
+                        className="text-[11px] font-semibold px-2 py-1 rounded-lg cursor-pointer hover:underline"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        直接看结论 →
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : !isReveal ? (
                 <>
                   <ol className="flex flex-col gap-1.5 text-xs sm:text-[13px] leading-relaxed">
                     {step.guideSteps.map((line, idx) => (
@@ -550,7 +635,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                         ))}
                         <button
                           type="button"
-                          onClick={() => requestHint()}
+                          onClick={jumpToHintReveal}
                           className="ml-auto text-[11px] font-semibold px-2 py-1 rounded-lg cursor-pointer hover:underline"
                           style={{ color: 'var(--text-muted)' }}
                         >
@@ -573,7 +658,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                       </span>
                       <button
                         type="button"
-                        onClick={() => requestHint()}
+                        onClick={jumpToHintReveal}
                         className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shrink-0 shadow-sm"
                         style={{ backgroundColor: 'var(--accent-amber)' }}
                       >
@@ -619,6 +704,49 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
               )}
             </div>
           </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 3.5. Playful "Aha! Solved it yourself!" Mini-Celebration Banner
+  if (coachCelebration && board.status === 'playing') {
+    return (
+      <section aria-live="polite" className="w-full max-w-2xl mx-auto px-3 sm:px-6">
+        <div
+          className="ceramic-card coach-celebrate-pop rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
+          style={{
+            borderColor: 'var(--accent-safe)',
+            backgroundColor: 'var(--bg-surface)',
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <CoachOwlAvatar
+              mood="win"
+              alt="为你鼓掌欢呼的小猫头鹰"
+              className="w-12 h-12 sm:w-14 sm:h-14 shrink-0"
+            />
+            <div className="min-w-0">
+              <div
+                className="text-xs sm:text-sm font-extrabold"
+                style={{ color: 'var(--accent-safe)' }}
+              >
+                {coachCelebration.title}
+              </div>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {coachCelebration.subtitle}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissCoachCelebration}
+            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
+            style={{ color: 'var(--text-muted)' }}
+            aria-label="关闭表扬提示"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </section>
     );

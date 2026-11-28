@@ -147,6 +147,8 @@ function detectWrongFlagStep(
       sharedCells: [],
       focusCells: Array.from(focusFlags),
       targetCells: [bestFlag],
+      spotlightBadge: '雷达查旗',
+      spotlightPrompt: `侦探雷达滴滴响！先瞄一眼亮起琥珀光圈的数字 ${clueCell.adjacentMines}（${clueCoord}），检查看看它旁边是不是有面小红旗站错队啦？`,
       guideSteps: [
         `看哪里：先看琥珀圈的数字 ${clueCell.adjacentMines}（${clueCoord}）附近插好的小红旗。`,
         `数一数：数字 ${clueCell.adjacentMines} 周围只能有 ${clueCell.adjacentMines} 颗雷，检查看看是不是有旗子标偏了。`,
@@ -176,6 +178,8 @@ function detectWrongFlagStep(
     sharedCells: [],
     focusCells: wrongFlags,
     targetCells: [bestFlag],
+    spotlightBadge: '雷达查旗',
+    spotlightPrompt: `侦探雷达滴滴响！先检查一下棋盘上已经插好的小红旗，好像有一面站错队啦～`,
     guideSteps: [
       `看哪里：先检查一下棋盘上已经插好的小红旗。`,
       `数一数：目前有小红旗插在了还没有证据证明是雷的格子里。`,
@@ -209,14 +213,14 @@ function findL1Step(
       candidates.push({
         constraint: c,
         kind: 'all-safe',
-        score: c.unknowns.length * 6 + dist * (preferredAnchor != null ? 8 : 1),
+        score: c.unknowns.length * 6 + dist * (preferredAnchor != null ? 8 : 3),
       });
     } else if (c.remainingMines === c.unknowns.length && c.remainingMines > 0) {
       const dist = manhattanDistance(c.clueIndex, anchor, board.cols);
       candidates.push({
         constraint: c,
         kind: 'all-mines',
-        score: c.unknowns.length * 6 + dist * (preferredAnchor != null ? 8 : 1) + 2,
+        score: c.unknowns.length * 6 + dist * (preferredAnchor != null ? 8 : 3) + 2,
       });
     }
   }
@@ -226,6 +230,7 @@ function findL1Step(
   const chosen = candidates[0];
   const c = chosen.constraint;
   const coord = formatCoord(c.clueIndex, board.cols);
+  const l1SpotlightPrompt = `探照灯锁定线索！试试从亮起琥珀光圈的数字 ${c.clueNumber}（${coord}）入手——把鼠标移上去（或轻点它）看看它的 3×3 小圈，秘密就藏在它身边！`;
 
   if (chosen.kind === 'all-safe') {
     return {
@@ -238,6 +243,8 @@ function findL1Step(
       sharedCells: [],
       focusCells: c.unknowns,
       targetCells: c.unknowns,
+      spotlightBadge: '探照灯指路',
+      spotlightPrompt: l1SpotlightPrompt,
       guideSteps: [
         `看哪里：找到亮起琥珀圈的数字 ${c.clueNumber}（${coord}）。`,
         `数一数：它周围 8 格里已经插好了 ${c.flaggedCount} 面小红旗，刚好凑满 ${c.clueNumber} 颗雷。`,
@@ -276,6 +283,8 @@ function findL1Step(
     sharedCells: [],
     focusCells: c.unknowns,
     targetCells: c.unknowns,
+    spotlightBadge: '探照灯指路',
+    spotlightPrompt: l1SpotlightPrompt,
     guideSteps: [
       `看哪里：找到亮起琥珀圈的数字 ${c.clueNumber}（${coord}）。`,
       `数一数：它还差 ${c.remainingMines} 颗雷没标出，而周围刚好只剩 ${c.unknowns.length} 个未翻开的格子。`,
@@ -352,8 +361,9 @@ function findL2Step(
       }
 
       const dist =
-        manhattanDistance(a.clueIndex, anchor, board.cols) +
-        manhattanDistance(b.clueIndex, anchor, board.cols);
+        (manhattanDistance(a.clueIndex, anchor, board.cols) +
+          manhattanDistance(b.clueIndex, anchor, board.cols)) *
+        (preferredAnchor != null ? 4 : 2);
 
       // Check A relative to B (B has >= mines)
       const evaluateOrdered = (
@@ -407,6 +417,7 @@ function findL2Step(
   const coordA = formatCoord(best.a.clueIndex, board.cols);
   const coordB = formatCoord(best.b.clueIndex, board.cols);
   const focus = Array.from(new Set([...best.shared, ...best.diffA, ...best.diffB]));
+  const l2SpotlightPrompt = `发现一对“黄金搭档”！琥珀圈 A（数字 ${best.a.clueNumber}，${coordA}）和青蓝圈 B（数字 ${best.b.clueNumber}，${coordB}）紧挨着，把它们俩放在一起比一比，马上就能找到突破口！`;
 
   if (best.mode === 'subset-safe') {
     return {
@@ -419,6 +430,8 @@ function findL2Step(
       sharedCells: best.shared,
       focusCells: focus,
       targetCells: best.diffB,
+      spotlightBadge: '黄金搭档',
+      spotlightPrompt: l2SpotlightPrompt,
       guideSteps: [
         `看哪里：同时比较琥珀圈的 ${best.a.clueNumber}（${coordA}，还差 ${best.a.remainingMines} 雷）和青蓝圈的 ${best.b.clueNumber}（${coordB}，还差 ${best.b.remainingMines} 雷）。`,
         `数一数：琥珀圈的未知格全都被青蓝圈包在虚线公共区里，所以公共区里恰好藏着 ${best.a.remainingMines} 颗雷。`,
@@ -459,6 +472,8 @@ function findL2Step(
       sharedCells: best.shared,
       focusCells: focus,
       targetCells: best.diffB,
+      spotlightBadge: '黄金搭档',
+      spotlightPrompt: l2SpotlightPrompt,
       guideSteps: [
         `看哪里：对比琥珀圈的 ${best.a.clueNumber}（${coordA}，还差 ${best.a.remainingMines} 雷）和青蓝圈的 ${best.b.clueNumber}（${coordB}，还差 ${best.b.remainingMines} 雷）。`,
         `数一数：虚线公共区里恰好有 ${best.a.remainingMines} 颗雷，减掉它后，青蓝圈在独有的 ${best.diffB.length} 个格里还差 ${needed} 颗雷。`,
@@ -498,6 +513,8 @@ function findL2Step(
     sharedCells: best.shared,
     focusCells: focus,
     targetCells: best.diffB,
+    spotlightBadge: '黄金搭档',
+    spotlightPrompt: l2SpotlightPrompt,
     guideSteps: [
       `看哪里：把琥珀圈的 ${best.a.clueNumber}（${coordA}，还差 ${best.a.remainingMines} 雷）和青蓝圈的 ${best.b.clueNumber}（${coordB}，还差 ${best.b.remainingMines} 雷）放一起比。`,
       `数一数：虚线公共区最多只能藏 ${best.a.remainingMines} 颗雷（否则琥珀圈会超标），所以青蓝圈独有的 ${best.diffB.length} 格里至少得放 ${needed} 颗雷。`,
@@ -777,6 +794,9 @@ function findL3AndGlobalStep(
       sharedCells: [],
       focusCells: allUnknowns,
       targetCells: allUnknowns,
+      spotlightBadge: '全局望远镜',
+      spotlightPrompt:
+        '这次不用只盯着小格子啦！快抬头看看顶部大大的「剩余雷数」，再数数棋盘还剩几个未翻开格子，答案马上蹦出来！',
       guideSteps: [
         `看哪里：抬头看看顶部的剩余雷数显示，现在还剩 0 颗雷！`,
         `数一数：整盘的 ${board.totalMines} 颗雷已经全部插满小红旗了。`,
@@ -816,6 +836,9 @@ function findL3AndGlobalStep(
       sharedCells: [],
       focusCells: allUnknowns,
       targetCells: allUnknowns,
+      spotlightBadge: '全局望远镜',
+      spotlightPrompt:
+        '这次不用只盯着小格子啦！快抬头看看顶部大大的「剩余雷数」，再数数棋盘还剩几个未翻开格子，答案马上蹦出来！',
       guideSteps: [
         `看哪里：抬头看看顶部的剩余雷数，还剩 ${remainingTotalMines} 颗雷。`,
         `数一数：整个棋盘没翻开的格子也刚好只剩下 ${allUnknowns.length} 个了。`,
@@ -871,6 +894,8 @@ function findL3AndGlobalStep(
         sharedCells: [],
         focusCells: summary.vars,
         targetCells: targets,
+        spotlightBadge: '连环侦探',
+        spotlightPrompt: `高手侦探关卡！亮起光圈的这串相连数字（${clueCoords} 等）手拉手藏着连环秘密，可以试试切到 ✏️ 草稿模式做个小假设，看会不会“撞车”！`,
         guideSteps: [
           `看哪里：把亮起琥珀圈的这组相连数字（${clueCoords} 等）放在一起整体观察。`,
           `试一试假设：假如目标格是相反的情况，顺着旁边相连的数字一步步往下推，看看会不会撞车（矛盾）？`,
@@ -933,6 +958,8 @@ function findL3AndGlobalStep(
         sharedCells: [],
         focusCells: outsideUnknowns,
         targetCells: outsideUnknowns,
+        spotlightBadge: '全局望远镜',
+        spotlightPrompt: `拿出侦探望远镜！先抬头看看顶部还剩 ${remainingTotalMines} 颗雷，再看看亮起光圈的这片数字边缘，用总数算笔账吧！`,
         guideSteps: [
           `看哪里：先看顶部剩余雷数（还剩 ${remainingTotalMines} 颗），再看已翻开数字边缘这一圈。`,
           `数一数：数字边缘的未知格里，至少已经占满了 ${sumMin} 颗雷。`,
@@ -957,6 +984,8 @@ function findL3AndGlobalStep(
         sharedCells: [],
         focusCells: outsideUnknowns,
         targetCells: outsideUnknowns,
+        spotlightBadge: '全局望远镜',
+        spotlightPrompt: `拿出侦探望远镜！先抬头看看顶部还剩 ${remainingTotalMines} 颗雷，再看看亮起光圈的这片数字边缘，用总数算笔账吧！`,
         guideSteps: [
           `看哪里：抬头看剩余雷数（还剩 ${remainingTotalMines} 颗），对比边缘区域最多能放的雷数（${sumMax} 颗）。`,
           `数一数：把边缘最多能放的 ${sumMax} 颗雷扣掉，外围至少还要放 ${remainingTotalMines - sumMax} 颗雷。`,
@@ -1010,6 +1039,8 @@ function findL3AndGlobalStep(
               sharedCells: [],
               focusCells: s.vars,
               targetCells: targets,
+              spotlightBadge: '全局望远镜',
+              spotlightPrompt: `拿出侦探望远镜！先抬头看看顶部还剩 ${remainingTotalMines} 颗雷，再结合亮起光圈的这一片数字算算总账吧！`,
               guideSteps: [
                 `看哪里：结合顶部剩余雷数（还剩 ${remainingTotalMines} 颗）和亮起琥珀圈的这一片区域。`,
                 `数一数：把整盘剩下的雷数分配到各个区域里，看看这片区域到底能分到几颗雷。`,

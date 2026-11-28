@@ -108,6 +108,10 @@ export interface ReasoningStep {
   sharedCells: number[];
   focusCells: number[];
   targetCells: number[];
+  /** Stage 1 spoiler-free playful badge (never reveals technique or answer) */
+  spotlightBadge: string;
+  /** Stage 1 spoiler-free nudge telling the child which grid number(s) to look at */
+  spotlightPrompt: string;
   guideSteps: [string, string, string];
   revealExplanation: string;
   mathFormula?: MathFormulaHint;
@@ -131,7 +135,7 @@ export interface PuzzleDefinition {
   initialFlags?: number[];
 }
 
-export type HintStage = 'idle' | 'clue' | 'reveal';
+export type HintStage = 'idle' | 'spotlight' | 'clue' | 'reveal';
 
 export interface ActiveHint {
   stage: Exclude<HintStage, 'idle'>;

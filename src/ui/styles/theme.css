@@ -324,6 +324,79 @@ body {
   filter: saturate(0.55);
 }
 
+/* Stage 1: Detective Spotlight keeps board softly readable so kids can hover & deduce */
+.board-hint-spotlight .tile-dimmed {
+  opacity: 0.56;
+  filter: saturate(0.76);
+}
+
+.tile-hint-spotlight-primary {
+  position: relative;
+  z-index: 6;
+  background: var(--accent-amber-soft) !important;
+  box-shadow:
+    0 0 0 2.5px var(--accent-amber),
+    0 0 0 6px var(--accent-amber-soft) !important;
+  animation: spotlight-beacon-amber 1.7s ease-in-out infinite;
+}
+
+.tile-hint-spotlight-secondary {
+  position: relative;
+  z-index: 6;
+  background: var(--accent-teal-soft) !important;
+  box-shadow:
+    0 0 0 2.5px var(--accent-teal),
+    0 0 0 6px var(--accent-teal-soft) !important;
+  animation: spotlight-beacon-teal 1.7s ease-in-out infinite 280ms;
+}
+
+@keyframes spotlight-beacon-amber {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 2.5px var(--accent-amber),
+      0 0 0 4px var(--accent-amber-soft);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow:
+      0 0 0 3px var(--accent-amber),
+      0 0 0 9px var(--accent-amber-soft);
+  }
+}
+
+@keyframes spotlight-beacon-teal {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 2.5px var(--accent-teal),
+      0 0 0 4px var(--accent-teal-soft);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow:
+      0 0 0 3px var(--accent-teal),
+      0 0 0 9px var(--accent-teal-soft);
+  }
+}
+
+.coach-celebrate-pop {
+  animation: coach-pop-in 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes coach-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .tile-hint-primary {
   position: relative;
   z-index: 4;

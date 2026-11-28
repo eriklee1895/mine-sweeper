@@ -135,6 +135,54 @@ class CeramicSoundEngine {
     osc.stop(now + 0.065);
   }
 
+  playSpotlight() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    // Playful curious two-note detective radar "plink-plonk!"
+    const notes = [587.33, 880.0];
+    const now = ctx.currentTime;
+
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.065;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.06, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.18);
+    });
+  }
+
+  playAha() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    // Bright sparkling 3-note "ding-da-ling!" when the kid solves a spotlight hint themselves
+    const notes = [659.25, 880.0, 1174.66];
+    const now = ctx.currentTime;
+
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.085, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
+  }
+
   playHint() {
     const ctx = this.getContext();
     if (!ctx) return;

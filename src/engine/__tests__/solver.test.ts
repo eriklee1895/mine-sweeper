@@ -18,6 +18,9 @@ describe('4-tier deterministic reasoning solver', () => {
     expect(step?.technique).toBe('all-mines');
     expect(step?.action).toBe('flag');
     expect(step?.targetCells).toEqual([0]);
+    expect(step?.spotlightBadge).toBe('探照灯指路');
+    expect(step?.spotlightPrompt).not.toContain('必是雷');
+    expect(step?.spotlightPrompt).not.toContain('安全');
     expect(step?.guideSteps.length).toBe(3);
   });
 
@@ -82,6 +85,9 @@ describe('4-tier deterministic reasoning solver', () => {
     expect(step).not.toBeNull();
     expect(step?.level).toBe('L2');
     expect(step?.technique).toBe('subset-diff');
+    expect(step?.spotlightBadge).toBe('黄金搭档');
+    expect(step?.spotlightPrompt).not.toContain('必是雷');
+    expect(step?.spotlightPrompt).not.toContain('安全');
     expect(step?.primaryClueCells.length).toBe(1);
     expect(step?.secondaryClueCells.length).toBe(1);
     expect(step?.sharedCells.length).toBeGreaterThan(0);
@@ -104,6 +110,7 @@ describe('4-tier deterministic reasoning solver', () => {
     expect(step).not.toBeNull();
     expect(step?.level).toBe('L3');
     expect(step?.technique).toBe('global-count');
+    expect(step?.spotlightBadge).toBe('全局望远镜');
     expect(step?.action).toBe('reveal');
   });
 });

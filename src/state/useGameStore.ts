@@ -49,6 +49,44 @@ export interface LastGameSummary {
   newlyUnlockedBadges: EvaluatedBadge[];
 }
 
+export interface CoachCelebration {
+  title: string;
+  subtitle: string;
+}
+
+const SPOTLIGHT_PRAISES: CoachCelebration[] = [
+  {
+    title: '🌟 侦探直觉满分！',
+    subtitle: '只用探照灯指了一下起点，剩下的逻辑全是你自己推出来的！',
+  },
+  {
+    title: '🔎 哇，一点就通！',
+    subtitle: '连思路提示都没看就破案啦，小侦探越来越敏锐咯！',
+  },
+  {
+    title: '✨ 自己破案成功！',
+    subtitle: '探照灯刚照过去，你一眼就看穿了这一步的秘密！',
+  },
+];
+
+const CLUE_PRAISES: CoachCelebration[] = [
+  {
+    title: '🎉 漂亮！顺着线索想通啦！',
+    subtitle: '没看最终结论就自己找对了这一步，逻辑力 +1！',
+  },
+  {
+    title: '🦉 小猫头鹰为你鼓掌！',
+    subtitle: '跟着线索一步步推出来，比直接看答案厉害多啦！',
+  },
+];
+
+let praiseCounter = 0;
+
+function pickPraise(stage: 'spotlight' | 'clue'): CoachCelebration {
+  const list = stage === 'spotlight' ? SPOTLIGHT_PRAISES : CLUE_PRAISES;
+  return list[praiseCounter++ % list.length];
+}
+
 interface GameStoreState {
   settings: PersistedSettings;
   stats: Record<DifficultyId, DifficultyStats>;
@@ -68,6 +106,7 @@ interface GameStoreState {
   mineFullRevealed: boolean;
   roundRecorded: boolean;
   activeHint: ActiveHint | null;
+  coachCelebration: CoachCelebration | null;
   hintFeedbackMessage: string | null;
   noticeToast: string | null;
   generationSlow: boolean;
@@ -86,8 +125,10 @@ interface GameStoreState {
   handleChord: (index: number) => void;
   undoMineHit: (triggerHintAfter?: boolean) => void;
   revealAllOnLoss: () => void;
-  requestHint: (preferredAnchor?: number | null) => void;
+  requestHint: (preferredAnchor?: number | null, forceRestart?: boolean) => void;
+  jumpToHintReveal: () => void;
   clearHint: () => void;
+  dismissCoachCelebration: () => void;
   setTouchMode: (mode: TouchActionMode) => void;
   updateSettings: (partial: Partial<PersistedSettings>) => void;
   resetStats: () => void;
@@ -316,6 +357,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     mineFullRevealed: false,
     roundRecorded: false,
     activeHint: null,
+    coachCelebration: null,
     hintFeedbackMessage: null,
     noticeToast: null,
     generationSlow: false,
@@ -350,6 +392,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         mineFullRevealed: false,
         roundRecorded: false,
         activeHint: null,
+        coachCelebration: null,
         hintFeedbackMessage: null,
         noticeToast: null,
         generationSlow: false,
@@ -388,6 +431,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         mineFullRevealed: false,
         roundRecorded: false,
         activeHint: null,
+        coachCelebration: null,
         hintFeedbackMessage: null,
         noticeToast: null,
         generationSlow: false,
@@ -413,6 +457,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         mineFullRevealed: false,
         roundRecorded: false,
         activeHint: null,
+        coachCelebration: null,
         hintFeedbackMessage: null,
         noticeToast: null,
         generationSlow: false,
@@ -538,6 +583,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             preMineSnapshot: null,
             mineFullRevealed: true,
             activeHint: null,
+            coachCelebration: null,
             hintFeedbackMessage: null,
           });
           recordLossIfUnrecorded();
@@ -548,6 +594,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             preMineSnapshot: snapshotBeforeMove,
             mineFullRevealed: false,
             activeHint: null,
+            coachCelebration: null,
             hintFeedbackMessage: null,
           });
         }
@@ -563,13 +610,24 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           draftMarks: {},
           effectiveClicks: nextClicks,
           activeHint: null,
+          coachCelebration: null,
           hintFeedbackMessage: null,
         });
         recordWin(outcome.board, finalElapsed, nextClicks);
         return;
       }
 
-      if (outcome.revealedCountDelta > 3) {
+      const selfSolvedStage =
+        state.activeHint &&
+        (state.activeHint.stage === 'spotlight' || state.activeHint.stage === 'clue') &&
+        state.activeHint.step.action === 'reveal' &&
+        state.activeHint.step.targetCells.includes(index)
+          ? state.activeHint.stage
+          : null;
+
+      if (selfSolvedStage) {
+        soundEngine.playAha();
+      } else if (outcome.revealedCountDelta > 3) {
         soundEngine.playCascade(outcome.revealedCountDelta);
       } else {
         soundEngine.playReveal();
@@ -591,6 +649,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         ...(draftChanged ? { draftMarks: nextDrafts } : {}),
         effectiveClicks: nextClicks,
         activeHint: null,
+        coachCelebration: selfSolvedStage ? pickPraise(selfSolvedStage) : null,
         hintFeedbackMessage: null,
       });
     },
@@ -601,7 +660,18 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const outcome = toggleMark(state.board, index, state.settings.enableQuestionMark);
       if (!outcome.changed) return;
 
-      if (outcome.newMark === 'flag') {
+      const selfSolvedStage =
+        state.activeHint &&
+        (state.activeHint.stage === 'spotlight' || state.activeHint.stage === 'clue') &&
+        state.activeHint.step.targetCells.includes(index) &&
+        ((state.activeHint.step.action === 'flag' && outcome.newMark === 'flag') ||
+          (state.activeHint.step.action === 'unflag' && outcome.newMark !== 'flag'))
+          ? state.activeHint.stage
+          : null;
+
+      if (selfSolvedStage) {
+        soundEngine.playAha();
+      } else if (outcome.newMark === 'flag') {
         soundEngine.playFlag();
       } else {
         soundEngine.playUnflag();
@@ -621,6 +691,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         draftMarks: nextDrafts,
         effectiveClicks: state.effectiveClicks + 1,
         activeHint: null,
+        coachCelebration: selfSolvedStage ? pickPraise(selfSolvedStage) : null,
         hintFeedbackMessage: null,
       });
     },
@@ -678,6 +749,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             preMineSnapshot: null,
             mineFullRevealed: true,
             activeHint: null,
+            coachCelebration: null,
             hintFeedbackMessage: null,
           });
           recordLossIfUnrecorded();
@@ -688,6 +760,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             preMineSnapshot: snapshotBeforeChord,
             mineFullRevealed: false,
             activeHint: null,
+            coachCelebration: null,
             hintFeedbackMessage: null,
           });
         }
@@ -703,13 +776,25 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           draftMarks: {},
           effectiveClicks: nextClicks,
           activeHint: null,
+          coachCelebration: null,
           hintFeedbackMessage: null,
         });
         recordWin(outcome.board, finalElapsed, nextClicks);
         return;
       }
 
-      if (outcome.revealedCountDelta > 2) {
+      const selfSolvedStage =
+        state.activeHint &&
+        (state.activeHint.stage === 'spotlight' || state.activeHint.stage === 'clue') &&
+        state.activeHint.step.action === 'reveal' &&
+        (state.activeHint.step.primaryClueCells.includes(index) ||
+          state.activeHint.step.targetCells.some((t) => outcome.board.cells[t]?.revealed))
+          ? state.activeHint.stage
+          : null;
+
+      if (selfSolvedStage) {
+        soundEngine.playAha();
+      } else if (outcome.revealedCountDelta > 2) {
         soundEngine.playCascade(outcome.revealedCountDelta);
       } else {
         soundEngine.playReveal();
@@ -730,6 +815,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         ...(draftChanged ? { draftMarks: nextDrafts } : {}),
         effectiveClicks: nextClicks,
         activeHint: null,
+        coachCelebration: selfSolvedStage ? pickPraise(selfSolvedStage) : null,
         hintFeedbackMessage: null,
       });
     },
@@ -747,12 +833,13 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         preMineSnapshot: null,
         usedUndo: true,
         activeHint: null,
+        coachCelebration: null,
         hintFeedbackMessage: null,
       });
       startTimer();
 
       if (triggerHintAfter) {
-        get().requestHint(explodedAnchor);
+        get().requestHint(explodedAnchor, true);
       }
     },
 
@@ -768,29 +855,37 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       recordLossIfUnrecorded();
     },
 
-    requestHint: (preferredAnchor = null) => {
+    requestHint: (preferredAnchor = null, forceRestart = false) => {
       const state = get();
       if (state.settings.experienceMode !== 'kids') return;
       if (state.board.status !== 'playing') return;
 
-      // Step 2: Reveal conclusion of currently active clue
-      if (state.activeHint && state.activeHint.stage === 'clue' && preferredAnchor === null) {
-        soundEngine.playHint();
-        set({
-          activeHint: {
-            ...state.activeHint,
-            stage: 'reveal',
-          },
-        });
+      // Progressive 3-stage advancement: spotlight -> clue -> reveal
+      if (state.activeHint && !forceRestart) {
+        if (state.activeHint.stage === 'spotlight') {
+          soundEngine.playHint();
+          set({
+            activeHint: {
+              ...state.activeHint,
+              stage: 'clue',
+            },
+          });
+          return;
+        }
+        if (state.activeHint.stage === 'clue') {
+          soundEngine.playHint();
+          set({
+            activeHint: {
+              ...state.activeHint,
+              stage: 'reveal',
+            },
+          });
+          return;
+        }
         return;
       }
 
-      // Already revealed: keep visible
-      if (state.activeHint && state.activeHint.stage === 'reveal' && preferredAnchor === null) {
-        return;
-      }
-
-      // Step 1: Analyze board and show thinking clue without spoiling answer
+      // Stage 1: Detective Spotlight — only point to which grid number(s) to start from
       const step = findReasoningStep(state.board, {
         checkWrongFlags: true,
         preferredAnchor,
@@ -803,7 +898,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         return;
       }
 
-      soundEngine.playHint();
+      soundEngine.playSpotlight();
 
       let nextCoachTechniques = state.coachTechniques;
       if (step.technique !== 'wrong-flag') {
@@ -814,7 +909,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
 
       set({
-        activeHint: { stage: 'clue', step },
+        activeHint: { stage: 'spotlight', step },
+        coachCelebration: null,
         hintFeedbackMessage: null,
         usedHint: true,
         coachTechniques: nextCoachTechniques,
@@ -832,8 +928,24 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
     },
 
+    jumpToHintReveal: () => {
+      const state = get();
+      if (!state.activeHint || state.activeHint.stage === 'reveal') return;
+      soundEngine.playHint();
+      set({
+        activeHint: {
+          ...state.activeHint,
+          stage: 'reveal',
+        },
+      });
+    },
+
     clearHint: () => {
       set({ activeHint: null, hintFeedbackMessage: null });
+    },
+
+    dismissCoachCelebration: () => {
+      set({ coachCelebration: null });
     },
 
     setTouchMode: (mode) => {
@@ -860,6 +972,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         ...(switchingToStandard
           ? {
               activeHint: null,
+              coachCelebration: null,
               hintFeedbackMessage: null,
               draftMarks: {},
               touchMode: state.touchMode === 'draft' ? 'reveal' : state.touchMode,

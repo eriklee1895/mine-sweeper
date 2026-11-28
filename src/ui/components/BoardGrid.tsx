@@ -172,7 +172,9 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
           ? focusedIndex
           : null;
 
-    if (activeClue === null || activeHint !== null) return new Set<number>();
+    if (activeClue === null || (activeHint !== null && activeHint.stage !== 'spotlight')) {
+      return new Set<number>();
+    }
     const cell = board.cells[activeClue];
     if (!cell || !cell.revealed || cell.adjacentMines <= 0) return new Set<number>();
 
@@ -180,23 +182,56 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
     return new Set(neighbors.filter((n) => !board.cells[n].revealed));
   }, [hoveredClueIndex, focusedIndex, board, activeHint, isKidsMode]);
 
-  // Precompute O(1) hint highlight roles
-  const hintRoleMap = useMemo(() => {
-    const map = new Map<number, CellHintRole>();
-    if (!activeHint) return map;
+  // Precompute O(1) hint highlight roles & detective corner labels (A / B / ★)
+  const { hintRoleMap, spotlightLabelMap } = useMemo(() => {
+    const roles = new Map<number, CellHintRole>();
+    const labels = new Map<number, string>();
+    if (!activeHint) return { hintRoleMap: roles, spotlightLabelMap: labels };
 
     const { step, stage } = activeHint;
+    const isPaired = step.secondaryClueCells.length > 0;
+
+    // Stage 1 (Detective Spotlight): ONLY highlight starting clue numbers without spoiling target/shared cells
+    if (stage === 'spotlight') {
+      const hasClueCells =
+        step.primaryClueCells.length > 0 || step.secondaryClueCells.length > 0;
+
+      if (hasClueCells) {
+        for (const idx of step.secondaryClueCells) {
+          roles.set(idx, 'spotlight-secondary');
+          labels.set(idx, 'B');
+        }
+        for (const idx of step.primaryClueCells) {
+          roles.set(idx, 'spotlight-primary');
+          if (isPaired) {
+            labels.set(idx, 'A');
+          } else if (step.primaryClueCells.length <= 2) {
+            labels.set(idx, '★');
+          }
+        }
+      } else {
+        // Pure global count / orphan wrong-flag without adjacent clue number
+        for (const idx of step.focusCells) {
+          roles.set(idx, 'focus');
+        }
+      }
+      return { hintRoleMap: roles, spotlightLabelMap: labels };
+    }
+
+    // Stage 2 (Clue) & Stage 3 (Reveal)
     for (const idx of step.focusCells) {
-      map.set(idx, 'focus');
+      roles.set(idx, 'focus');
     }
     for (const idx of step.sharedCells) {
-      map.set(idx, 'shared');
+      roles.set(idx, 'shared');
     }
     for (const idx of step.secondaryClueCells) {
-      map.set(idx, 'secondary-clue');
+      roles.set(idx, 'secondary-clue');
+      if (isPaired) labels.set(idx, 'B');
     }
     for (const idx of step.primaryClueCells) {
-      map.set(idx, 'primary-clue');
+      roles.set(idx, 'primary-clue');
+      if (isPaired) labels.set(idx, 'A');
     }
 
     if (stage === 'reveal') {
@@ -207,11 +242,11 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
             ? 'target-mine'
             : 'target-unflag';
       for (const idx of step.targetCells) {
-        map.set(idx, targetRole);
+        roles.set(idx, targetRole);
       }
     }
 
-    return map;
+    return { hintRoleMap: roles, spotlightLabelMap: labels };
   }, [activeHint]);
 
   const onRevealCb = useCallback(
@@ -278,7 +313,11 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
         role="grid"
         aria-label={`${board.cols} 列 ${board.rows} 行扫雷棋盘`}
         className={`ceramic-tray rounded-2xl inline-grid select-none ${
-          activeHint ? 'board-hint-active' : ''
+          activeHint
+            ? activeHint.stage === 'spotlight'
+              ? 'board-hint-spotlight'
+              : 'board-hint-active'
+            : ''
         }`}
         style={{
           gridTemplateColumns: `repeat(${board.cols}, ${cellSize}px)`,
@@ -289,6 +328,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       >
         {board.cells.map((cell) => {
           const hintRole = hintRoleMap.get(cell.index) ?? 'none';
+          const spotlightLabel = spotlightLabelMap.get(cell.index) ?? '';
           const isWrongFlagOnLoss =
             mineFullRevealed && board.status === 'lost' && cell.mark === 'flag' && !cell.isMine;
 
@@ -308,6 +348,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
               isDraftConflict={draftConflictSet.has(cell.index)}
               hintActive={activeHint !== null}
               hintRole={hintRole}
+              spotlightLabel={spotlightLabel}
               isWrongFlagOnLoss={isWrongFlagOnLoss}
               onReveal={onRevealCb}
               onToggleMark={onToggleMarkCb}

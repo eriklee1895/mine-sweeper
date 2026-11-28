@@ -1,5 +1,14 @@
 import React from 'react';
-import { Eraser, Eye, GraduationCap, Lightbulb, Pencil, Pickaxe } from 'lucide-react';
+import {
+  CheckCircle2,
+  Compass,
+  Eraser,
+  Eye,
+  GraduationCap,
+  Lightbulb,
+  Pencil,
+  Pickaxe,
+} from 'lucide-react';
 import { useGameStore } from '../../state/useGameStore';
 import { CeramicFlagIcon } from './Icons';
 
@@ -18,7 +27,10 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
   const requestHint = useGameStore((s) => s.requestHint);
 
   const canHint = isKidsMode && boardStatus === 'playing';
-  const isClueShowing = activeHint?.stage === 'clue';
+  const hintStage = activeHint?.stage ?? 'idle';
+  const isSpotlight = hintStage === 'spotlight';
+  const isClue = hintStage === 'clue';
+  const isReveal = hintStage === 'reveal';
   const draftCount = Object.keys(draftMarks).length;
 
   return (
@@ -94,34 +106,59 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
           </button>
         )}
 
-        {/* Progressive Reasoning Coach Trigger (Kids Mode) */}
+        {/* Progressive 3-Stage Detective Coach Trigger (Kids Mode) */}
         {isKidsMode && (
           <button
             type="button"
-            disabled={!canHint}
+            disabled={!canHint || isReveal}
             onClick={() => requestHint()}
-            title="快捷键 H：先看推理线索与小问答，再按一次看推导结论"
-            className="h-[44px] px-4 sm:px-5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow-sm"
+            title="快捷键 H：第 1 次探照灯指路 → 第 2 次思路小问答 → 第 3 次揭晓推导结论"
+            className="h-[44px] px-4 sm:px-5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
             style={{
-              backgroundColor: isClueShowing
+              backgroundColor: isClue
                 ? 'var(--accent-amber)'
-                : 'var(--bg-surface)',
-              color: isClueShowing ? '#ffffff' : 'var(--accent-amber)',
-              border: '1px solid var(--accent-amber)',
-              boxShadow: isClueShowing
-                ? '0 4px 12px var(--accent-amber-soft)'
-                : '0 2px 0 var(--tile-edge)',
+                : isSpotlight
+                  ? 'var(--accent-teal)'
+                  : isReveal
+                    ? 'var(--accent-safe-soft)'
+                    : 'var(--bg-surface)',
+              color: isClue || isSpotlight
+                ? '#ffffff'
+                : isReveal
+                  ? 'var(--accent-safe)'
+                  : 'var(--accent-amber)',
+              border: `1px solid ${
+                isSpotlight
+                  ? 'var(--accent-teal)'
+                  : isReveal
+                    ? 'var(--accent-safe)'
+                    : 'var(--accent-amber)'
+              }`,
+              boxShadow:
+                isClue || isSpotlight
+                  ? '0 4px 12px var(--accent-amber-soft)'
+                  : '0 2px 0 var(--tile-edge)',
             }}
           >
-            {isClueShowing ? (
+            {isSpotlight ? (
+              <>
+                <Lightbulb className="w-4 h-4" />
+                <span>教我怎么想</span>
+              </>
+            ) : isClue ? (
               <>
                 <Eye className="w-4 h-4" />
                 <span>看推导结论</span>
               </>
+            ) : isReveal ? (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>已揭晓结论</span>
+              </>
             ) : (
               <>
-                <Lightbulb className="w-4 h-4" />
-                <span>推理提示</span>
+                <Compass className="w-4 h-4" />
+                <span>探照灯提示</span>
               </>
             )}
           </button>
