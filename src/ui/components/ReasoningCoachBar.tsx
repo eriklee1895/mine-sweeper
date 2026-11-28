@@ -273,7 +273,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {!mineFullRevealed && settings.allowUndoOnMine && (
+            {!mineFullRevealed && settings.experienceMode === 'kids' && settings.allowUndoOnMine && (
               <>
                 <button
                   type="button"
@@ -303,7 +303,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
               </>
             )}
 
-            {(mineFullRevealed || !settings.allowUndoOnMine) && (
+            {(mineFullRevealed || settings.experienceMode !== 'kids' || !settings.allowUndoOnMine) && (
               <button
                 type="button"
                 onClick={() => (activePuzzle ? startPuzzle(activePuzzle.id) : newGame())}

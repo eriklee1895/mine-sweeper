@@ -864,7 +864,7 @@ function findL3AndGlobalStep(
       return {
         level: 'L3',
         technique: 'coupled-constraints',
-        techniqueLabel: '联合推理',
+        techniqueLabel: '联合推理（反证试演）',
         action: preferSafe ? 'reveal' : 'flag',
         primaryClueCells: summary.clues,
         secondaryClueCells: [],
@@ -873,12 +873,40 @@ function findL3AndGlobalStep(
         targetCells: targets,
         guideSteps: [
           `看哪里：把亮起琥珀圈的这组相连数字（${clueCoords} 等）放在一起整体观察。`,
-          `数一数：试着假设其中一格有雷或没雷，顺着相邻数字往下推，看看会不会出现矛盾。`,
-          `想一想：在所有不矛盾的雷位摆法里，有哪些格子每次结果都完全一样？`,
+          `试一试假设：假如目标格是相反的情况，顺着旁边相连的数字一步步往下推，看看会不会撞车（矛盾）？`,
+          `想一想：把会撞车的摆法全部划掉后，哪些格子的结果在所有合法摆法里都完全一样？`,
         ],
         revealExplanation: preferSafe
-          ? `把这组数字联立排查所有合法摆法后，发现亮起绿圈的 ${targets.length} 个格子在每种情况里都不会有雷，可以放心翻开！`
-          : `把这组数字联立排查所有合法摆法后，发现亮起红标的 ${targets.length} 个格子在每种情况里都必须是雷，插上小红旗吧！`,
+          ? `反证结果：如果亮起绿圈的格子放了雷，相连数字一定会互相矛盾凑不齐！所以这 ${targets.length} 个格子在所有合法摆法里都 100% 安全，放心翻开吧！`
+          : `反证结果：如果亮起红标的格子没有雷，相连数字一定会互相矛盾凑不够雷！所以这 ${targets.length} 个格子在所有合法摆法里都必是地雷！`,
+        mathFormula: {
+          leftLabel: `联立 ${summary.clues.length} 个数字`,
+          leftTone: 'amber',
+          operator: '=',
+          rightLabel: `排除所有矛盾摆法`,
+          rightTone: 'muted',
+          resultLabel: preferSafe
+            ? `锁定 ${targets.length} 格必安全`
+            : `锁定 ${targets.length} 格必是雷`,
+          resultTone: preferSafe ? 'safe' : 'mine',
+        },
+        quiz: {
+          question: `用「假设反证法」排除会矛盾的摆法后，这组区域里能确定出来的 ${targets.length} 个格子是？`,
+          options: preferSafe
+            ? [
+                { id: 'reveal', label: '⛏️ 100% 安全（放雷会矛盾）' },
+                { id: 'flag', label: '🚩 100% 是雷（不放雷会矛盾）' },
+              ]
+            : [
+                { id: 'flag', label: '🚩 100% 是雷（不放雷会矛盾）' },
+                { id: 'reveal', label: '⛏️ 100% 安全（放雷会矛盾）' },
+              ],
+          correctId: preferSafe ? 'reveal' : 'flag',
+          correctFeedback: '太牛了！你已经会用数学里的「反证法」破案啦！',
+          wrongFeedback: preferSafe
+            ? '试试假设那里有雷，顺着相邻数字一推就会发现雷数超标撞车哦，所以它们一定是安全的！'
+            : '试试假设那里没有雷，顺着相邻数字一推就会发现凑不够雷数哦，所以它们一定是地雷！',
+        },
       };
     }
   }

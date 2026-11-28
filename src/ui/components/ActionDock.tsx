@@ -5,12 +5,13 @@ import { CeramicFlagIcon } from './Icons';
 
 export const ActionDock: React.FC = () => {
   const boardStatus = useGameStore((s) => s.board.status);
+  const isKidsMode = useGameStore((s) => s.settings.experienceMode === 'kids');
   const touchMode = useGameStore((s) => s.touchMode);
   const activeHint = useGameStore((s) => s.activeHint);
   const setTouchMode = useGameStore((s) => s.setTouchMode);
   const requestHint = useGameStore((s) => s.requestHint);
 
-  const canHint = boardStatus === 'playing';
+  const canHint = isKidsMode && boardStatus === 'playing';
   const isClueShowing = activeHint?.stage === 'clue';
 
   return (
@@ -55,36 +56,38 @@ export const ActionDock: React.FC = () => {
           </button>
         </div>
 
-        {/* Progressive Reasoning Coach Trigger */}
-        <button
-          type="button"
-          disabled={!canHint}
-          onClick={() => requestHint()}
-          title="快捷键 H：先看推理线索，再按一次看推导结论"
-          className="h-[44px] px-4 sm:px-5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow-sm"
-          style={{
-            backgroundColor: isClueShowing
-              ? 'var(--accent-amber)'
-              : 'var(--bg-surface)',
-            color: isClueShowing ? '#ffffff' : 'var(--accent-amber)',
-            border: '1px solid var(--accent-amber)',
-            boxShadow: isClueShowing
-              ? '0 4px 12px var(--accent-amber-soft)'
-              : '0 2px 0 var(--tile-edge)',
-          }}
-        >
-          {isClueShowing ? (
-            <>
-              <Eye className="w-4 h-4" />
-              <span>看推导结论</span>
-            </>
-          ) : (
-            <>
-              <Lightbulb className="w-4 h-4" />
-              <span>推理提示</span>
-            </>
-          )}
-        </button>
+        {/* Progressive Reasoning Coach Trigger (Kids Mode) */}
+        {isKidsMode && (
+          <button
+            type="button"
+            disabled={!canHint}
+            onClick={() => requestHint()}
+            title="快捷键 H：先看推理线索与小问答，再按一次看推导结论"
+            className="h-[44px] px-4 sm:px-5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow-sm"
+            style={{
+              backgroundColor: isClueShowing
+                ? 'var(--accent-amber)'
+                : 'var(--bg-surface)',
+              color: isClueShowing ? '#ffffff' : 'var(--accent-amber)',
+              border: '1px solid var(--accent-amber)',
+              boxShadow: isClueShowing
+                ? '0 4px 12px var(--accent-amber-soft)'
+                : '0 2px 0 var(--tile-edge)',
+            }}
+          >
+            {isClueShowing ? (
+              <>
+                <Eye className="w-4 h-4" />
+                <span>看推导结论</span>
+              </>
+            ) : (
+              <>
+                <Lightbulb className="w-4 h-4" />
+                <span>推理提示</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Subtle ergonomic helper caption */}
@@ -94,7 +97,9 @@ export const ActionDock: React.FC = () => {
       >
         {boardStatus === 'idle'
           ? '点击任意一块瓷砖开始——第一下保证安全并打开大片空白'
-          : '点击已标满红旗的数字可一键快开 · 悬停数字可亮起 3×3 九宫格 · 触屏长按可快速插旗'}
+          : isKidsMode
+            ? '悬停数字亮起 3×3 九宫格并显示心算提示 · 点击已标满红旗的数字一键快开 · 触屏长按插旗'
+            : '标准模式：左键翻格 · 右键插旗 · 点击已标满数字一键快开 · 快捷键 R 重开'}
       </p>
     </div>
   );

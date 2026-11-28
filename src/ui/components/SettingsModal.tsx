@@ -77,6 +77,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
           </button>
         </div>
 
+        {/* Experience Mode Selector: Kids vs Standard */}
+        <div className="flex flex-col gap-2">
+          <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+            游玩模式
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => updateSettings({ experienceMode: 'kids' })}
+              className="text-left rounded-2xl p-3 cursor-pointer transition-all"
+              style={{
+                backgroundColor:
+                  settings.experienceMode === 'kids'
+                    ? 'var(--accent-amber-soft)'
+                    : 'var(--bg-canvas)',
+                border: `1.5px solid ${
+                  settings.experienceMode === 'kids'
+                    ? 'var(--accent-amber)'
+                    : 'var(--border-subtle)'
+                }`,
+              }}
+            >
+              <div
+                className="text-xs sm:text-sm font-bold"
+                style={{
+                  color:
+                    settings.experienceMode === 'kids'
+                      ? 'var(--accent-amber)'
+                      : 'var(--text-primary)',
+                }}
+              >
+                儿童推理模式
+              </div>
+              <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                九宫格高亮、心算提示、猫头鹰问答、算式卡、道馆与踩雷撤回
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSettings({ experienceMode: 'standard' })}
+              className="text-left rounded-2xl p-3 cursor-pointer transition-all"
+              style={{
+                backgroundColor:
+                  settings.experienceMode === 'standard'
+                    ? 'var(--accent-safe-soft)'
+                    : 'var(--bg-canvas)',
+                border: `1.5px solid ${
+                  settings.experienceMode === 'standard'
+                    ? 'var(--accent-safe)'
+                    : 'var(--border-subtle)'
+                }`,
+              }}
+            >
+              <div
+                className="text-xs sm:text-sm font-bold"
+                style={{
+                  color:
+                    settings.experienceMode === 'standard'
+                      ? 'var(--accent-safe)'
+                      : 'var(--text-primary)',
+                }}
+              >
+                标准经典模式
+              </div>
+              <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                关闭推理提示、心算与撤回，纯净经典扫雷体验与速通挑战
+              </p>
+            </button>
+          </div>
+        </div>
+
         <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
           <ToggleRow
             title="纯逻辑无猜模式（推荐）"
@@ -84,12 +156,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             checked={settings.boardMode === 'no-guess'}
             onChange={(checked) => updateSettings({ boardMode: checked ? 'no-guess' : 'classic' })}
           />
-          <ToggleRow
-            title="踩雷学习保护（允许撤回一步）"
-            desc="误触地雷后可撤回并查看推理提示；关闭则按传统规则直接结束"
-            checked={settings.allowUndoOnMine}
-            onChange={(checked) => updateSettings({ allowUndoOnMine: checked })}
-          />
+          {settings.experienceMode === 'kids' && (
+            <ToggleRow
+              title="踩雷学习保护（允许撤回一步）"
+              desc="儿童模式下误触地雷后可撤回并就近查看推理提示"
+              checked={settings.allowUndoOnMine}
+              onChange={(checked) => updateSettings({ allowUndoOnMine: checked })}
+            />
+          )}
           <ToggleRow
             title="触感合成音效"
             desc="陶瓷轻叩、五声音阶涟漪展开与温柔胜负提示音"

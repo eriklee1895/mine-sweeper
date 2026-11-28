@@ -54,6 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const updateSettings = useGameStore((s) => s.updateSettings);
 
   const remainingMines = board.totalMines - board.flaggedCount;
+  const isKidsMode = settings.experienceMode === 'kids';
   const dojoDoneCount = REASONING_PUZZLES.filter((p) => completedPuzzles.includes(p.id)).length;
 
   const handleSelectDifficulty = (id: DifficultyId) => {
@@ -78,6 +79,12 @@ export const TopBar: React.FC<TopBarProps> = ({
     });
   };
 
+  const toggleExperienceMode = () => {
+    updateSettings({
+      experienceMode: isKidsMode ? 'standard' : 'kids',
+    });
+  };
+
   return (
     <header className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-2 flex flex-col gap-3">
       {/* Row 1: Brand + Difficulty Selector + Utility Actions */}
@@ -90,10 +97,31 @@ export const TopBar: React.FC<TopBarProps> = ({
             <CeramicFlagIcon className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none">
                 扫雷
               </h1>
+              <button
+                type="button"
+                onClick={toggleExperienceMode}
+                title={
+                  isKidsMode
+                    ? '当前为儿童推理模式（含九宫格高亮、心算提示、猫头鹰问答与道馆），点击切换为标准经典模式'
+                    : '当前为标准经典模式（无提示无撤回，纯净速通），点击切换为儿童推理模式'
+                }
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: isKidsMode
+                    ? 'var(--accent-amber-soft)'
+                    : 'var(--bg-tray)',
+                  color: isKidsMode
+                    ? 'var(--accent-amber)'
+                    : 'var(--text-secondary)',
+                  border: `1px solid ${isKidsMode ? 'var(--accent-amber)' : 'var(--border-subtle)'}`,
+                }}
+              >
+                {isKidsMode ? '儿童模式' : '标准模式'}
+              </button>
               <button
                 type="button"
                 onClick={toggleBoardMode}
@@ -111,11 +139,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                 }}
               >
                 <Sparkles className="w-3 h-3" />
-                {settings.boardMode === 'no-guess' ? '纯推理无猜' : '经典随机'}
+                {settings.boardMode === 'no-guess' ? '无猜' : '经典随机'}
               </button>
             </div>
             <p className="text-[11px] mt-0.5 hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-              每一步都能想明白的逻辑训练
+              {isKidsMode
+                ? '九宫格聚焦 · 猫头鹰互动推理训练'
+                : '纯净经典手感 · 独立速通挑战'}
             </p>
           </div>
         </div>
@@ -152,24 +182,26 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Utility Buttons */}
         <div className="order-2 sm:order-3 flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenDojo}
-            className="ceramic-btn h-9 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
-            style={{
-              color: activePuzzleId ? 'var(--accent-safe)' : 'var(--accent-teal)',
-              borderColor: activePuzzleId ? 'var(--accent-safe)' : undefined,
-            }}
-            title="推理道馆：30 秒专练核心逻辑招式"
-          >
-            <GraduationCap className="w-4 h-4" />
-            <span>道馆</span>
-            {dojoDoneCount > 0 && (
-              <span className="hidden md:inline text-[10px] font-bold tabular-nums opacity-80">
-                {dojoDoneCount}/{REASONING_PUZZLES.length}
-              </span>
-            )}
-          </button>
+          {isKidsMode && (
+            <button
+              type="button"
+              onClick={onOpenDojo}
+              className="ceramic-btn h-9 px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+              style={{
+                color: activePuzzleId ? 'var(--accent-safe)' : 'var(--accent-teal)',
+                borderColor: activePuzzleId ? 'var(--accent-safe)' : undefined,
+              }}
+              title="推理道馆：30 秒专练核心逻辑招式"
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>道馆</span>
+              {dojoDoneCount > 0 && (
+                <span className="hidden md:inline text-[10px] font-bold tabular-nums opacity-80">
+                  {dojoDoneCount}/{REASONING_PUZZLES.length}
+                </span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"

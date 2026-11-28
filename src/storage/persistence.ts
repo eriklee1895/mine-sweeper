@@ -34,6 +34,7 @@ export function createEmptyCoachTechniques(): CoachTechniqueCounts {
 export function createDefaultSettings(): PersistedSettings {
   return {
     theme: 'light',
+    experienceMode: 'kids',
     boardMode: 'no-guess',
     soundEnabled: true,
     allowUndoOnMine: true,
@@ -75,6 +76,7 @@ export function loadPersistedData(): PersistedData {
     const s = parsed.settings ?? ({} as Partial<PersistedSettings>);
     const settings: PersistedSettings = {
       theme: s.theme === 'dark' ? 'dark' : 'light',
+      experienceMode: s.experienceMode === 'standard' ? 'standard' : 'kids',
       boardMode: s.boardMode === 'classic' ? 'classic' : 'no-guess',
       soundEnabled: typeof s.soundEnabled === 'boolean' ? s.soundEnabled : defaults.settings.soundEnabled,
       allowUndoOnMine:

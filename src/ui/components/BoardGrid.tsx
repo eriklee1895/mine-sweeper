@@ -24,17 +24,22 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const handleChord = useGameStore((s) => s.handleChord);
 
   const [hoveredClueIndex, setHoveredClueIndex] = useState<number | null>(null);
+  const isKidsMode = settings.experienceMode === 'kids';
 
   useEffect(() => {
     setHoveredClueIndex(null);
-  }, [board.cols, board.rows, board.firstClickIndex, board.status]);
+  }, [board.cols, board.rows, board.firstClickIndex, board.status, isKidsMode]);
 
-  // Precompute neighbor flag/unknown counts for revealed numbers:
+  // Kids Mode cognitive scaffolding:
   // - satisfied (all surrounding cells resolved cleanly -> gentle visual de-noising)
   // - overFlagged (flags > number -> instant contradiction alert for kids)
+  // - hoveredSummary (mini mental-math readout above tray)
   const { satisfiedSet, overFlaggedSet, hoveredSummary } = useMemo(() => {
     const satisfied = new Set<number>();
     const overFlagged = new Set<number>();
+    if (!isKidsMode) {
+      return { satisfiedSet: satisfied, overFlaggedSet: overFlagged, hoveredSummary: null };
+    }
 
     for (let i = 0; i < board.cells.length; i++) {
       const cell = board.cells[i];
@@ -109,10 +114,11 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       overFlaggedSet: overFlagged,
       hoveredSummary: summary,
     };
-  }, [board, hoveredClueIndex, focusedIndex]);
+  }, [board, hoveredClueIndex, focusedIndex, isKidsMode]);
 
-  // Highlight 3x3 neighborhood around hovered (or keyboard-focused) revealed number
+  // Highlight 3x3 neighborhood around hovered (or keyboard-focused) revealed number in Kids Mode
   const neighborFocusSet = useMemo(() => {
+    if (!isKidsMode) return new Set<number>();
     const activeClue =
       hoveredClueIndex !== null
         ? hoveredClueIndex
@@ -128,7 +134,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
 
     const neighbors = getNeighbors(activeClue, board.cols, board.rows);
     return new Set(neighbors.filter((n) => !board.cells[n].revealed));
-  }, [hoveredClueIndex, focusedIndex, board, activeHint]);
+  }, [hoveredClueIndex, focusedIndex, board, activeHint, isKidsMode]);
 
   // Precompute O(1) hint highlight roles
   const hintRoleMap = useMemo(() => {
@@ -190,30 +196,32 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      {/* Live mini mental-math spatial bar (fixed height so zero layout shift) */}
-      <div className="min-h-[26px] flex items-center justify-center px-2">
-        {hoveredSummary ? (
-          <div
-            className="inline-flex items-center px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all"
-            style={{
-              backgroundColor:
-                hoveredSummary.tone === 'overflagged'
-                  ? 'var(--accent-mine-soft)'
-                  : hoveredSummary.tone === 'ready'
-                    ? 'var(--accent-safe-soft)'
-                    : 'var(--accent-amber-soft)',
-              color:
-                hoveredSummary.tone === 'overflagged'
-                  ? 'var(--accent-mine)'
-                  : hoveredSummary.tone === 'ready'
-                    ? 'var(--accent-safe)'
-                    : 'var(--accent-amber)',
-            }}
-          >
-            {hoveredSummary.text}
-          </div>
-        ) : null}
-      </div>
+      {/* Live mini mental-math spatial bar (Kids Mode only; fixed height so zero layout shift) */}
+      {isKidsMode && (
+        <div className="min-h-[26px] flex items-center justify-center px-2">
+          {hoveredSummary ? (
+            <div
+              className="inline-flex items-center px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all"
+              style={{
+                backgroundColor:
+                  hoveredSummary.tone === 'overflagged'
+                    ? 'var(--accent-mine-soft)'
+                    : hoveredSummary.tone === 'ready'
+                      ? 'var(--accent-safe-soft)'
+                      : 'var(--accent-amber-soft)',
+                color:
+                  hoveredSummary.tone === 'overflagged'
+                    ? 'var(--accent-mine)'
+                    : hoveredSummary.tone === 'ready'
+                      ? 'var(--accent-safe)'
+                      : 'var(--accent-amber)',
+              }}
+            >
+              {hoveredSummary.text}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       <div
         role="grid"

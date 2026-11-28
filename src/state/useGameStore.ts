@@ -449,7 +449,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         pauseTimer();
         soundEngine.playMine();
 
-        if (!settings.allowUndoOnMine) {
+        const canUndo = settings.experienceMode === 'kids' && settings.allowUndoOnMine;
+        if (!canUndo) {
           const exposed = revealAllMinesOnLoss(outcome.board);
           set({
             board: exposed,
@@ -535,7 +536,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         pauseTimer();
         soundEngine.playMine();
 
-        if (!state.settings.allowUndoOnMine) {
+        const canUndo =
+          state.settings.experienceMode === 'kids' && state.settings.allowUndoOnMine;
+        if (!canUndo) {
           const exposed = revealAllMinesOnLoss(outcome.board);
           set({
             board: exposed,
@@ -623,6 +626,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     requestHint: (preferredAnchor = null) => {
       const state = get();
+      if (state.settings.experienceMode !== 'kids') return;
       if (state.board.status !== 'playing') return;
 
       // Step 2: Reveal conclusion of currently active clue
@@ -703,8 +707,13 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
       const modeChanged =
         partial.boardMode !== undefined && partial.boardMode !== state.settings.boardMode;
+      const switchingToStandard =
+        partial.experienceMode === 'standard' && state.settings.experienceMode !== 'standard';
 
-      set({ settings: nextSettings });
+      set({
+        settings: nextSettings,
+        ...(switchingToStandard ? { activeHint: null, hintFeedbackMessage: null } : {}),
+      });
       persistSnapshot({
         settings: nextSettings,
         stats: state.stats,
@@ -712,7 +721,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         completedPuzzles: state.completedPuzzles,
       });
 
-      if (modeChanged && state.board.status === 'idle') {
+      if (switchingToStandard && state.activePuzzleId !== null) {
+        get().newGame();
+      } else if (modeChanged && state.board.status === 'idle') {
         get().newGame();
       }
     },

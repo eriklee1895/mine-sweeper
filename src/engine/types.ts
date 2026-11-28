@@ -2,6 +2,8 @@ export type DifficultyId = 'starter' | 'beginner' | 'intermediate' | 'expert' | 
 
 export type BoardMode = 'no-guess' | 'classic';
 
+export type ExperienceMode = 'kids' | 'standard';
+
 export type ThemeMode = 'light' | 'dark';
 
 export type TouchActionMode = 'reveal' | 'flag';
@@ -139,6 +141,7 @@ export type CoachTechniqueCounts = Record<LearnableTechnique, number>;
 
 export interface PersistedSettings {
   theme: ThemeMode;
+  experienceMode: ExperienceMode;
   boardMode: BoardMode;
   soundEnabled: boolean;
   allowUndoOnMine: boolean;
