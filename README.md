@@ -1,11 +1,5 @@
-# MineSweeper For Kids!
-
 <p align="center">
-  <img src="public/assets/coach-owl-think.png" alt="思考小猫头鹰教练" width="96" />
-  <img src="public/assets/piece-flag.png" alt="手作陶瓷小红旗" width="76" />
-  <img src="public/assets/coach-owl-win.png" alt="通关欢呼小猫头鹰" width="96" />
-  <img src="public/assets/piece-mine.png" alt="经典多刺地雷" width="76" />
-  <img src="public/assets/coach-owl-comfort.png" alt="温柔鼓励小猫头鹰" width="96" />
+  <img src="docs/banner.png" alt="MineSweeper For Kids! — 儿童逻辑推理扫雷" width="100%" />
 </p>
 
 <p align="center">
