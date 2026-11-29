@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
 import { Award, Brain, Flame, Lock, Sparkles, Trash2, X } from 'lucide-react';
+import type React from 'react';
+import { useMemo, useState } from 'react';
 import { evaluateBadges } from '../../engine/badges';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from '../../engine/presets';
 import type { LearnableTechnique } from '../../engine/types';
@@ -54,23 +55,23 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="关闭成长统计"
+        tabIndex={-1}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] cursor-default"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="成长统计与战绩"
-        className="ceramic-card w-full max-w-xl max-h-[86vh] overflow-y-auto rounded-3xl p-5 sm:p-6 flex flex-col gap-5"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 ceramic-card w-full max-w-xl max-h-[86vh] overflow-y-auto rounded-3xl p-5 sm:p-6 flex flex-col gap-5"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <CoachOwlAvatar
-              mood={totalWins > 0 ? 'win' : 'think'}
-              className="w-11 h-11"
-            />
+            <CoachOwlAvatar mood={totalWins > 0 ? 'win' : 'think'} className="w-11 h-11" />
             <div>
               <h2 className="text-base sm:text-lg font-bold leading-tight">推理成长与战绩纪录</h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -109,9 +110,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
                     ? 'var(--accent-safe-soft)'
                     : 'var(--accent-amber-soft)',
                 color:
-                  unlockedCount === badges.length
-                    ? 'var(--accent-safe)'
-                    : 'var(--accent-amber)',
+                  unlockedCount === badges.length ? 'var(--accent-safe)' : 'var(--accent-amber)',
               }}
             >
               已点亮 {unlockedCount} / {badges.length}
@@ -163,9 +162,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
                 <span
                   className="mt-auto text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full"
                   style={{
-                    backgroundColor: badge.unlocked
-                      ? 'var(--accent-safe-soft)'
-                      : 'var(--bg-tray)',
+                    backgroundColor: badge.unlocked ? 'var(--accent-safe-soft)' : 'var(--bg-tray)',
                     color: badge.unlocked ? 'var(--accent-safe)' : 'var(--text-muted)',
                   }}
                 >
@@ -182,7 +179,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
             className="rounded-2xl p-3 flex flex-col gap-1"
             style={{ backgroundColor: 'var(--bg-canvas)' }}
           >
-            <span className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+            <span
+              className="text-[11px] flex items-center gap-1"
+              style={{ color: 'var(--text-muted)' }}
+            >
               <Award className="w-3.5 h-3.5" style={{ color: 'var(--accent-safe)' }} />
               总通关
             </span>
@@ -193,7 +193,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
             className="rounded-2xl p-3 flex flex-col gap-1"
             style={{ backgroundColor: 'var(--bg-canvas)' }}
           >
-            <span className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+            <span
+              className="text-[11px] flex items-center gap-1"
+              style={{ color: 'var(--text-muted)' }}
+            >
               <Brain className="w-3.5 h-3.5" style={{ color: 'var(--accent-amber)' }} />
               独立推理通关
             </span>
@@ -204,7 +207,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
             className="rounded-2xl p-3 flex flex-col gap-1"
             style={{ backgroundColor: 'var(--bg-canvas)' }}
           >
-            <span className="text-[11px] flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+            <span
+              className="text-[11px] flex items-center gap-1"
+              style={{ color: 'var(--text-muted)' }}
+            >
               <Flame className="w-3.5 h-3.5" style={{ color: 'var(--accent-mine)' }} />
               最高独立连胜
             </span>
@@ -214,10 +220,16 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
 
         {/* Per-difficulty breakdown */}
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <h3
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: 'var(--text-muted)' }}
+          >
             各难度纪录（PB 与 3BV/s 仅计入零提示零撤回的独立通关）
           </h3>
-          <div className="rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div
+            className="rounded-2xl overflow-hidden border"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
             <table className="w-full text-xs text-left">
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-muted)' }}>
@@ -239,16 +251,25 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
                       style={{ borderColor: 'var(--border-subtle)' }}
                     >
                       <td className="py-2.5 px-3 font-semibold">{label}</td>
-                      <td className="py-2.5 px-2 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                      <td
+                        className="py-2.5 px-2 text-right tabular-nums"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
                         {row.totalWins} / {row.gamesPlayed}
                       </td>
-                      <td className="py-2.5 px-2 text-right tabular-nums font-semibold" style={{ color: 'var(--accent-safe)' }}>
+                      <td
+                        className="py-2.5 px-2 text-right tabular-nums font-semibold"
+                        style={{ color: 'var(--accent-safe)' }}
+                      >
                         {row.independentWins}
                       </td>
                       <td className="py-2.5 px-2 text-right tabular-nums font-semibold">
                         {formatTimeMs(row.bestTimeMs)}
                       </td>
-                      <td className="py-2.5 px-3 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                      <td
+                        className="py-2.5 px-3 text-right tabular-nums"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
                         {row.best3BVs !== null ? row.best3BVs.toFixed(2) : '—'}
                       </td>
                     </tr>
@@ -261,7 +282,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({ open, onClose }) => {
 
         {/* Learned Reasoning Techniques */}
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <h3
+            className="text-xs font-bold uppercase tracking-wider"
+            style={{ color: 'var(--text-muted)' }}
+          >
             推理教练练习过的招式
           </h3>
           <div className="flex flex-wrap gap-2">

@@ -8,6 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "lint": "bun --bun biome lint .",
+    "format": "bun --bun biome format --write .",
+    "check": "bun --bun biome check .",
+    "check:fix": "bun --bun biome check --write .",
     "test": "bun test"
   },
   "dependencies": {
@@ -17,6 +21,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@tailwindcss/vite": "^4.0.0",
     "@types/bun": "^1.2.0",
     "@types/react": "^19.0.0",

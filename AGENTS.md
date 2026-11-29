@@ -7,6 +7,7 @@ Guidelines for AI coding agents and contributors working in this repository.
 **扫雷（MineSweeper For Kids!）** is a pure client-side Web Minesweeper built for **children (especially ages 6–10) learning logical deduction and family brain training**, while offering a crisp, distraction-free Standard Mode for classic players.
 
 Preserve these product principles in every change:
+
 - **Pure logic first**: Default to No-Guess (`no-guess`) boards with a guaranteed 3×3 safe first click; never force guessing in the default mode.
 - **Teach thinking, don't spoil answers**: The Reasoning Coach uses a strict 3-stage graduated flow — Stage 1 (`spotlight`) ONLY highlights the starting clue number(s) with a spoiler-free detective nudge while keeping 3×3 hover active (and celebrates if the child solves it themselves); Stage 2 (`clue`) shows clue rings,「看哪里 → 数一数 → 想一想」, and an interactive 2-choice quiz; Stage 3 (`reveal`) reveals target cells + elementary math formula only on explicit follow-up click or quiz success, and always lets the player click/flag themselves.
 - **Gentle, low-frustration UX**: Warm Montessori-ceramic aesthetic (light warm ceramic + dark deep slate), eye-friendly mineral number colors, soft muffled mine sound and gentle wobble (no harsh red flashes or startling alarms), and optional leak-free undo-on-mine.
@@ -23,9 +24,13 @@ Preserve these product principles in every change:
 - **Persistence**: Versioned `localStorage` (`ceramic-sweeper:v1`) with graceful in-memory fallback
 
 ### Common Commands
+
 ```bash
 bun install           # Install dependencies
 bun run dev           # Start Vite dev server
+bun run check         # Run Biome lint + format + import sorting checks
+bun run check:fix     # Auto-fix formatting, imports, and safe lint fixes with Biome
+bun run lint          # Run Biome lint rules only
 bun test              # Run unit, Dojo puzzle, badge, and No-Guess solvability stress tests
 bun run typecheck     # Run tsc --noEmit
 bun run build         # Typecheck + production bundle to dist/
@@ -86,6 +91,8 @@ src/
 ## 5. Verification Checklist
 
 Before committing changes:
-1. Run `bun test` — verify all board, metrics, solver, draft conflict, Dojo puzzle, and No-Guess solvability stress tests pass.
-2. Run `bun run build` — verify `tsc --noEmit` and `vite build` complete cleanly with zero errors.
-3. For UI or interaction changes, verify in a live browser (`bun run dev`) across both **Warm Ceramic (light)** and **Deep Slate (dark)** themes, ensuring zero console errors, clean Starter/Intermediate layout fit, working Kids ⇄ Standard mode toggle, and working two-step Reasoning Coach highlights.
+
+1. Run `bun run check` — verify Biome lint, formatting, and import order pass with zero errors and zero warnings.
+2. Run `bun test` — verify all board, metrics, solver, draft conflict, Dojo puzzle, and No-Guess solvability stress tests pass.
+3. Run `bun run build` — verify `tsc --noEmit` and `vite build` complete cleanly with zero errors.
+4. For UI or interaction changes, verify in a live browser (`bun run dev`) across both **Warm Ceramic (light)** and **Deep Slate (dark)** themes, ensuring zero console errors, clean Starter/Intermediate layout fit, working Kids ⇄ Standard mode toggle, and working 3-stage Reasoning Coach highlights.

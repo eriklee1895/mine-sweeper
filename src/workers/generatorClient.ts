@@ -1,4 +1,8 @@
-import { generateMineLayout, type GenerateBoardParams, type GenerateBoardResult } from '../engine/generator';
+import {
+  type GenerateBoardParams,
+  type GenerateBoardResult,
+  generateMineLayout,
+} from '../engine/generator';
 import type { WorkerRequestMessage, WorkerResponseMessage } from './generator.worker';
 
 class GeneratorClient {
@@ -59,12 +63,15 @@ class GeneratorClient {
 
     const requestId = this.nextRequestId++;
     return new Promise<GenerateBoardResult>((resolve) => {
-      const timeoutHandle = setTimeout(() => {
-        if (this.pending.has(requestId)) {
-          this.pending.delete(requestId);
-          resolve(generateMineLayout({ ...params, timeBudgetMs: 600 }));
-        }
-      }, (params.timeBudgetMs ?? 2500) + 800);
+      const timeoutHandle = setTimeout(
+        () => {
+          if (this.pending.has(requestId)) {
+            this.pending.delete(requestId);
+            resolve(generateMineLayout({ ...params, timeBudgetMs: 600 }));
+          }
+        },
+        (params.timeBudgetMs ?? 2500) + 800,
+      );
 
       this.pending.set(requestId, {
         resolve: (result) => {

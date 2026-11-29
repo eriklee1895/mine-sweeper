@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { RANDOM_ENDGAME_ID } from '../engine/puzzles';
 import { useGameStore } from '../state/useGameStore';
 import { ActionDock } from './components/ActionDock';
@@ -51,7 +52,9 @@ export const App: React.FC = () => {
 
   // Reset keyboard focus when board size changes
   useEffect(() => {
-    setFocusedIndex(null);
+    if (board.cols > 0 && board.rows > 0) {
+      setFocusedIndex(null);
+    }
   }, [board.cols, board.rows]);
 
   // Global keyboard controls
@@ -117,7 +120,9 @@ export const App: React.FC = () => {
         const [dr, dc] = moveMap[key];
         setFocusedIndex((prev) => {
           const base =
-            prev !== null ? prev : Math.floor(board.rows / 2) * board.cols + Math.floor(board.cols / 2);
+            prev !== null
+              ? prev
+              : Math.floor(board.rows / 2) * board.cols + Math.floor(board.cols / 2);
           const r = Math.floor(base / board.cols);
           const c = base % board.cols;
           const nr = (r + dr + board.rows) % board.rows;
@@ -205,10 +210,7 @@ export const App: React.FC = () => {
 
       {/* Center Stage: Board + Reasoning Coach */}
       <main className="flex-1 flex flex-col items-center justify-center gap-3 py-2">
-        <BoardViewport
-          focusedIndex={focusedIndex}
-          onChangeFocusedIndex={setFocusedIndex}
-        />
+        <BoardViewport focusedIndex={focusedIndex} onChangeFocusedIndex={setFocusedIndex} />
         <ReasoningCoachBar onOpenDojo={() => setDojoOpen(true)} />
       </main>
 

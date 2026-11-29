@@ -79,9 +79,12 @@ export function loadPersistedData(): PersistedData {
       theme: s.theme === 'dark' ? 'dark' : 'light',
       experienceMode: s.experienceMode === 'standard' ? 'standard' : 'kids',
       boardMode: s.boardMode === 'classic' ? 'classic' : 'no-guess',
-      soundEnabled: typeof s.soundEnabled === 'boolean' ? s.soundEnabled : defaults.settings.soundEnabled,
+      soundEnabled:
+        typeof s.soundEnabled === 'boolean' ? s.soundEnabled : defaults.settings.soundEnabled,
       allowUndoOnMine:
-        typeof s.allowUndoOnMine === 'boolean' ? s.allowUndoOnMine : defaults.settings.allowUndoOnMine,
+        typeof s.allowUndoOnMine === 'boolean'
+          ? s.allowUndoOnMine
+          : defaults.settings.allowUndoOnMine,
       enableQuestionMark:
         typeof s.enableQuestionMark === 'boolean'
           ? s.enableQuestionMark

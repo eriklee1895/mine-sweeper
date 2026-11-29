@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { revealCell, toggleMark } from '../board';
-import {
-  createPuzzleBoard,
-  generateRandomEndgameBoard,
-  REASONING_PUZZLES,
-} from '../puzzles';
+import { createPuzzleBoard, generateRandomEndgameBoard, REASONING_PUZZLES } from '../puzzles';
 import { findReasoningStep } from '../solver';
 
 function solveDeterministically(initialBoard: ReturnType<typeof createPuzzleBoard>) {
@@ -14,10 +10,11 @@ function solveDeterministically(initialBoard: ReturnType<typeof createPuzzleBoar
   while (board.status === 'playing' && steps < 50) {
     const step = findReasoningStep(board, { checkWrongFlags: true });
     expect(step).not.toBeNull();
-    expect(step!.targetCells.length).toBeGreaterThan(0);
+    if (!step) throw new Error('Expected a deterministic reasoning step');
+    expect(step.targetCells.length).toBeGreaterThan(0);
 
-    for (const target of step!.targetCells) {
-      if (step!.action === 'flag' || step!.action === 'unflag') {
+    for (const target of step.targetCells) {
+      if (step.action === 'flag' || step.action === 'unflag') {
         board = toggleMark(board, target, false).board;
       } else {
         const res = revealCell(board, target);

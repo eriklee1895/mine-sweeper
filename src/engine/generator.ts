@@ -32,11 +32,7 @@ function buildAdjacentCounts(cols: number, rows: number, mineMask: Uint8Array): 
   return counts;
 }
 
-function randomMineMask(
-  total: number,
-  totalMines: number,
-  safeZone: Set<number>,
-): Uint8Array {
+function randomMineMask(total: number, totalMines: number, safeZone: Set<number>): Uint8Array {
   const candidates: number[] = [];
   for (let i = 0; i < total; i++) {
     if (!safeZone.has(i)) {

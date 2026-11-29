@@ -1,4 +1,3 @@
-import React, { useMemo } from 'react';
 import {
   Award,
   BookOpen,
@@ -12,6 +11,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type React from 'react';
+import { useMemo } from 'react';
 import { evaluateBadges } from '../../engine/badges';
 import { DIFFICULTY_ORDER, DIFFICULTY_PRESETS } from '../../engine/presets';
 import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
@@ -65,8 +66,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   );
   const unlockedBadgeCount = useMemo(
     () =>
-      evaluateBadges({ stats, coachTechniques, completedPuzzles }).filter((b) => b.unlocked)
-        .length,
+      evaluateBadges({ stats, coachTechniques, completedPuzzles }).filter((b) => b.unlocked).length,
     [stats, coachTechniques, completedPuzzles],
   );
 
@@ -111,9 +111,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none">
-                扫雷
-              </h1>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none">扫雷</h1>
               <button
                 type="button"
                 onClick={toggleExperienceMode}
@@ -124,12 +122,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                 }
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer transition-colors"
                 style={{
-                  backgroundColor: isKidsMode
-                    ? 'var(--accent-amber-soft)'
-                    : 'var(--bg-tray)',
-                  color: isKidsMode
-                    ? 'var(--accent-amber)'
-                    : 'var(--text-secondary)',
+                  backgroundColor: isKidsMode ? 'var(--accent-amber-soft)' : 'var(--bg-tray)',
+                  color: isKidsMode ? 'var(--accent-amber)' : 'var(--text-secondary)',
                   border: `1px solid ${isKidsMode ? 'var(--accent-amber)' : 'var(--border-subtle)'}`,
                 }}
               >
@@ -155,10 +149,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {settings.boardMode === 'no-guess' ? '无猜' : '经典随机'}
               </button>
             </div>
-            <p className="text-[11px] mt-0.5 hidden sm:block" style={{ color: 'var(--text-muted)' }}>
-              {isKidsMode
-                ? '九宫格聚焦 · 猫头鹰互动推理训练'
-                : '纯净经典手感 · 独立速通挑战'}
+            <p
+              className="text-[11px] mt-0.5 hidden sm:block"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {isKidsMode ? '九宫格聚焦 · 猫头鹰互动推理训练' : '纯净经典手感 · 独立速通挑战'}
             </p>
           </div>
         </div>
@@ -231,7 +226,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenStats}
             className="ceramic-btn h-9 px-2.5 rounded-xl flex items-center justify-center gap-1 cursor-pointer"
-            style={{ color: unlockedBadgeCount > 0 ? 'var(--accent-amber)' : 'var(--text-secondary)' }}
+            style={{
+              color: unlockedBadgeCount > 0 ? 'var(--accent-amber)' : 'var(--text-secondary)',
+            }}
             title="陶瓷勋章墙与成长统计"
             aria-label="陶瓷勋章墙与成长统计"
           >
@@ -297,15 +294,12 @@ export const TopBar: React.FC<TopBarProps> = ({
               ? Math.min(100, Math.max(0, (board.flaggedCount / board.totalMines) * 100))
               : 0;
 
-          const accentColor = isAllFlagged
-            ? 'var(--accent-safe)'
-            : 'var(--accent-mine)';
-          const badgeBg = isAllFlagged
-            ? 'var(--accent-safe-soft)'
-            : 'var(--accent-mine-soft)';
+          const accentColor = isAllFlagged ? 'var(--accent-safe)' : 'var(--accent-mine)';
+          const badgeBg = isAllFlagged ? 'var(--accent-safe-soft)' : 'var(--accent-mine-soft)';
 
           return (
             <div
+              role="status"
               aria-live="polite"
               aria-label={`剩余雷数 ${remainingMines} 颗，共 ${board.totalMines} 颗`}
               className="flex items-center gap-2.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl transition-colors"
@@ -453,7 +447,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             style={{ color: 'var(--text-muted)' }}
           />
           <div className="flex flex-col items-end">
-            <span className="text-[10px] font-semibold leading-none" style={{ color: 'var(--text-muted)' }}>
+            <span
+              className="text-[10px] font-semibold leading-none"
+              style={{ color: 'var(--text-muted)' }}
+            >
               思考用时
             </span>
             <span className="text-lg sm:text-xl font-extrabold tabular-nums leading-tight mt-0.5">

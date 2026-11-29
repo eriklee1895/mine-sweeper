@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '../../state/useGameStore';
 import { BoardGrid } from './BoardGrid';
 
@@ -60,8 +61,10 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
 
   // Reset pan/zoom when board dimensions change
   useEffect(() => {
-    setScale(1);
-    setOffset({ x: 0, y: 0 });
+    if (cols > 0 && rows > 0) {
+      setScale(1);
+      setOffset({ x: 0, y: 0 });
+    }
   }, [cols, rows]);
 
   // Compute comfortable tactile cell size respecting both viewport width and height
@@ -207,6 +210,8 @@ export const BoardViewport: React.FC<BoardViewportProps> = ({
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 flex flex-col items-center gap-2">
       <div
         ref={containerRef}
+        role="application"
+        aria-label="可缩放拖拽的扫雷棋盘视口"
         onWheel={handleWheel}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}

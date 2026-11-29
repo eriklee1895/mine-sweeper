@@ -1,5 +1,5 @@
-import React from 'react';
 import { Keyboard, SlidersHorizontal, X } from 'lucide-react';
+import type React from 'react';
 import { useGameStore } from '../../state/useGameStore';
 
 interface SettingsModalProps {
@@ -50,16 +50,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="关闭游戏设置"
+        tabIndex={-1}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] cursor-default"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="游戏设置"
-        className="ceramic-card w-full max-w-md max-h-[86vh] overflow-y-auto rounded-3xl p-5 sm:p-6 flex flex-col gap-4"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 ceramic-card w-full max-w-md max-h-[86vh] overflow-y-auto rounded-3xl p-5 sm:p-6 flex flex-col gap-4"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -110,7 +113,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               >
                 儿童推理模式
               </div>
-              <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <p
+                className="text-[11px] mt-1 leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 九宫格高亮、心算提示、猫头鹰问答、算式卡、道馆与踩雷撤回
               </p>
             </button>
@@ -142,7 +148,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               >
                 标准经典模式
               </div>
-              <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              <p
+                className="text-[11px] mt-1 leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 关闭推理提示、心算与撤回，纯净经典扫雷体验与速通挑战
               </p>
             </button>
@@ -206,12 +215,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
                   settings.longPressMs === opt.ms ? 'ceramic-btn' : ''
                 }`}
                 style={{
-                  backgroundColor:
-                    settings.longPressMs === opt.ms ? undefined : 'var(--bg-canvas)',
+                  backgroundColor: settings.longPressMs === opt.ms ? undefined : 'var(--bg-canvas)',
                   color:
-                    settings.longPressMs === opt.ms
-                      ? 'var(--accent-amber)'
-                      : 'var(--text-muted)',
+                    settings.longPressMs === opt.ms ? 'var(--accent-amber)' : 'var(--text-muted)',
                 }}
               >
                 {opt.label}
@@ -229,14 +235,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
             <Keyboard className="w-3.5 h-3.5" style={{ color: 'var(--accent-amber)' }} />
             <span>键盘快捷键</span>
           </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-            <div><kbd className="font-mono font-bold">↑↓←→ / WASD</kbd> 移动格子</div>
-            <div><kbd className="font-mono font-bold">Space / Enter</kbd> 翻开或快开</div>
-            <div><kbd className="font-mono font-bold">F</kbd> 插旗 / 拔旗</div>
-            <div><kbd className="font-mono font-bold">P</kbd> 铅笔草稿模式（儿童模式）</div>
-            <div><kbd className="font-mono font-bold">H</kbd> 推理提示 / 看结论</div>
-            <div><kbd className="font-mono font-bold">R</kbd> 重新开始一局</div>
-            <div><kbd className="font-mono font-bold">Esc</kbd> 关闭提示或弹窗</div>
+          <div
+            className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <div>
+              <kbd className="font-mono font-bold">↑↓←→ / WASD</kbd> 移动格子
+            </div>
+            <div>
+              <kbd className="font-mono font-bold">Space / Enter</kbd> 翻开或快开
+            </div>
+            <div>
+              <kbd className="font-mono font-bold">F</kbd> 插旗 / 拔旗
+            </div>
+            <div>
+              <kbd className="font-mono font-bold">P</kbd> 铅笔草稿模式（儿童模式）
+            </div>
+            <div>
+              <kbd className="font-mono font-bold">H</kbd> 推理提示 / 看结论
+            </div>
+            <div>
+              <kbd className="font-mono font-bold">R</kbd> 重新开始一局
+            </div>
+            <div>
+              <kbd className="font-mono font-bold">Esc</kbd> 关闭提示或弹窗
+            </div>
           </div>
         </div>
       </div>

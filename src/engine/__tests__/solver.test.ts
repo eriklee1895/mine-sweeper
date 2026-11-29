@@ -83,17 +83,18 @@ describe('4-tier deterministic reasoning solver', () => {
 
     const step = findReasoningStep(b);
     expect(step).not.toBeNull();
-    expect(step?.level).toBe('L2');
-    expect(step?.technique).toBe('subset-diff');
-    expect(step?.spotlightBadge).toBe('黄金搭档');
-    expect(step?.spotlightPrompt).not.toContain('必是雷');
-    expect(step?.spotlightPrompt).not.toContain('安全');
-    expect(step?.primaryClueCells.length).toBe(1);
-    expect(step?.secondaryClueCells.length).toBe(1);
-    expect(step?.sharedCells.length).toBeGreaterThan(0);
+    if (!step) throw new Error('Expected an L2 subset-diff step');
+    expect(step.level).toBe('L2');
+    expect(step.technique).toBe('subset-diff');
+    expect(step.spotlightBadge).toBe('黄金搭档');
+    expect(step.spotlightPrompt).not.toContain('必是雷');
+    expect(step.spotlightPrompt).not.toContain('安全');
+    expect(step.primaryClueCells.length).toBe(1);
+    expect(step.secondaryClueCells.length).toBe(1);
+    expect(step.sharedCells.length).toBeGreaterThan(0);
     // Either cell 2 or cell 1 is deduced as a mine via subset-diff!
-    expect(step?.action).toBe('flag');
-    expect([1, 2]).toContain(step!.targetCells[0]);
+    expect(step.action).toBe('flag');
+    expect([1, 2]).toContain(step.targetCells[0]);
   });
 
   test('L3 global-count: deduces outside cells are safe when remaining mines are zero', () => {

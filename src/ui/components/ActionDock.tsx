@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   CheckCircle2,
   Compass,
@@ -9,6 +8,7 @@ import {
   Pencil,
   Pickaxe,
 } from 'lucide-react';
+import type React from 'react';
 import { useGameStore } from '../../state/useGameStore';
 import { CeramicFlagIcon } from './Icons';
 
@@ -37,10 +37,9 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
     <div className="w-full max-w-2xl mx-auto px-3 sm:px-6 pb-4 flex flex-col items-center gap-2">
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         {/* Tactile Reveal <-> Flag Pill Switch */}
-        <div
-          role="group"
+        <fieldset
           aria-label="点击操作模式切换"
-          className="inline-flex items-center p-1 rounded-2xl"
+          className="inline-flex items-center p-1 rounded-2xl m-0"
           style={{
             backgroundColor: 'var(--bg-tray)',
             border: '1px solid var(--border-subtle)',
@@ -90,7 +89,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
               <span>草稿</span>
             </button>
           )}
-        </div>
+        </fieldset>
 
         {/* Clear Draft Scratchpad Pill (only shown when drafts exist) */}
         {isKidsMode && draftCount > 0 && boardStatus === 'playing' && (
@@ -122,11 +121,12 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
                   : isReveal
                     ? 'var(--accent-safe-soft)'
                     : 'var(--bg-surface)',
-              color: isClue || isSpotlight
-                ? '#ffffff'
-                : isReveal
-                  ? 'var(--accent-safe)'
-                  : 'var(--accent-amber)',
+              color:
+                isClue || isSpotlight
+                  ? '#ffffff'
+                  : isReveal
+                    ? 'var(--accent-safe)'
+                    : 'var(--accent-amber)',
               border: `1px solid ${
                 isSpotlight
                   ? 'var(--accent-teal)'
@@ -168,9 +168,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({ onOpenDojo }) => {
       {/* Subtle ergonomic helper caption + Kids Mode Dojo entry on idle */}
       {isKidsMode && boardStatus === 'idle' && onOpenDojo ? (
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span style={{ color: 'var(--text-muted)' }}>
-            点击任意一块瓷砖开局，或者
-          </span>
+          <span style={{ color: 'var(--text-muted)' }}>点击任意一块瓷砖开局，或者</span>
           <button
             type="button"
             onClick={onOpenDojo}

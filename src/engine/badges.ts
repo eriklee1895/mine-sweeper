@@ -87,16 +87,12 @@ export function evaluateBadges(input: BadgeEvaluationInput): EvaluatedBadge[] {
     if (stats[id].bestStreak > bestStreak) bestStreak = stats[id].bestStreak;
   }
 
-  const curatedDoneCount = REASONING_PUZZLES.filter((p) =>
-    completedPuzzles.includes(p.id),
-  ).length;
+  const curatedDoneCount = REASONING_PUZZLES.filter((p) => completedPuzzles.includes(p.id)).length;
 
-  const intermediateDojoIds = REASONING_PUZZLES.filter(
-    (p) => p.belt === 'intermediate',
-  ).map((p) => p.id);
-  const intermediateDojoDone = intermediateDojoIds.some((id) =>
-    completedPuzzles.includes(id),
+  const intermediateDojoIds = REASONING_PUZZLES.filter((p) => p.belt === 'intermediate').map(
+    (p) => p.id,
   );
+  const intermediateDojoDone = intermediateDojoIds.some((id) => completedPuzzles.includes(id));
   const subsetCoachCount = coachTechniques['subset-diff'] ?? 0;
 
   const biggerBoardIndependentWins =
@@ -130,9 +126,7 @@ export function evaluateBadges(input: BadgeEvaluationInput): EvaluatedBadge[] {
           ...def,
           unlocked,
           progressRatio: unlocked ? 1 : Math.min(1, subsetCoachCount / 3),
-          progressText: unlocked
-            ? '已掌握对比减法 ✓'
-            : `对比减法练习 ${subsetCoachCount} / 3`,
+          progressText: unlocked ? '已掌握对比减法 ✓' : `对比减法练习 ${subsetCoachCount} / 3`,
         };
       }
       case 'dojo-master': {
@@ -166,6 +160,10 @@ export function evaluateBadges(input: BadgeEvaluationInput): EvaluatedBadge[] {
           progressRatio: unlocked ? 1 : 0,
           progressText: unlocked ? `已破大盘 ${biggerBoardIndependentWins} 局` : '0 / 1 局',
         };
+      }
+      default: {
+        const exhaustive: never = def.id;
+        throw new Error(`Unhandled badge id: ${exhaustive}`);
       }
     }
   });

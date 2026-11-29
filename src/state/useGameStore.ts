@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
-import { evaluateBadges, findNewlyUnlockedBadges, type EvaluatedBadge } from '../engine/badges';
+import { type EvaluatedBadge, evaluateBadges, findNewlyUnlockedBadges } from '../engine/badges';
 import {
   chordCell,
   cloneBoard,
@@ -280,8 +280,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     const threeBVs = compute3BVPerSecond(board.threeBV, finalElapsedMs);
     const ioe = computeIOE(board.threeBV, clicks);
 
-    const isNewPB =
-      independent && (cur.bestTimeMs === null || finalElapsedMs < cur.bestTimeMs);
+    const isNewPB = independent && (cur.bestTimeMs === null || finalElapsedMs < cur.bestTimeMs);
     const nextStreak = independent ? cur.currentStreak + 1 : cur.currentStreak;
 
     const nextStats: Record<DifficultyId, DifficultyStats> = {
@@ -739,8 +738,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         pauseTimer();
         soundEngine.playMine();
 
-        const canUndo =
-          state.settings.experienceMode === 'kids' && state.settings.allowUndoOnMine;
+        const canUndo = state.settings.experienceMode === 'kids' && state.settings.allowUndoOnMine;
         if (!canUndo) {
           const exposed = revealAllMinesOnLoss(outcome.board);
           set({

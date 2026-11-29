@@ -1,4 +1,3 @@
-import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,6 +11,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { DIFFICULTY_PRESETS } from '../../engine/presets';
 import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
@@ -106,13 +106,16 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
   const [lossModalDismissed, setLossModalDismissed] = useState(false);
 
   // Reset quiz feedback whenever a new hint step appears or clears
+  const hintStepKey = activeHint?.step ?? null;
   useEffect(() => {
-    setQuizState('idle');
-  }, [activeHint?.step]);
+    if (hintStepKey === null || hintStepKey) {
+      setQuizState('idle');
+    }
+  }, [hintStepKey]);
 
   // Brief delay on mine hit so the child sees the blast shockwave on the board first, then pop centered alert modal
   useEffect(() => {
-    if (board.status !== 'lost') {
+    if (board.status !== 'lost' || board.explodedIndex === null) {
       setShowLossModal(false);
       setLossModalDismissed(false);
       return;
@@ -144,10 +147,10 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
   const isRandomEndgame = activePuzzleId === RANDOM_ENDGAME_ID;
   const activePuzzle =
     activePuzzleId && !isRandomEndgame
-      ? REASONING_PUZZLES.find((p) => p.id === activePuzzleId) ?? null
+      ? (REASONING_PUZZLES.find((p) => p.id === activePuzzleId) ?? null)
       : null;
   const nextPuzzle = activePuzzle
-    ? REASONING_PUZZLES.find((p) => p.order === activePuzzle.order + 1) ?? null
+    ? (REASONING_PUZZLES.find((p) => p.order === activePuzzle.order + 1) ?? null)
     : null;
 
   // 1. Victory Card
@@ -276,8 +279,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                       className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
                       style={{ backgroundColor: 'var(--accent-safe)' }}
                     >
-                      <Dices className="w-3.5 h-3.5" />
-                      全 10 关毕业！抽一道随机残局
+                      <Dices className="w-3.5 h-3.5" />全 10 关毕业！抽一道随机残局
                     </button>
                   )}
                 </>
@@ -375,20 +377,23 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
       <>
         {/* Centered Mine Alert Modal (pops cleanly in viewport center so zero scrolling on small screens) */}
         {showLossModal && !lossModalDismissed && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[2px]"
-            onClick={() => setLossModalDismissed(true)}
-          >
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <button
+              type="button"
+              aria-label="关闭弹窗查看棋盘"
+              tabIndex={-1}
+              onClick={() => setLossModalDismissed(true)}
+              className="fixed inset-0 bg-black/35 backdrop-blur-[2px] cursor-default"
+            />
             <div
               role="alertdialog"
               aria-modal="true"
               aria-label="踩到地雷提醒"
-              className="ceramic-card mine-modal-pop w-full max-w-md rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center gap-4 relative"
+              className="relative z-10 ceramic-card mine-modal-pop w-full max-w-md rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center gap-4"
               style={{
                 borderColor: 'var(--accent-mine)',
                 borderWidth: '1.5px',
               }}
-              onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
@@ -532,7 +537,11 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                       style={{ backgroundColor: 'var(--accent-amber)' }}
                     >
                       <RotateCcw className="w-4 h-4" />
-                      {isRandomEndgame ? '换一道随机残局' : activePuzzle ? '重玩这一关' : '重新开始'}
+                      {isRandomEndgame
+                        ? '换一道随机残局'
+                        : activePuzzle
+                          ? '重玩这一关'
+                          : '重新开始'}
                     </button>
                   </div>
                 )}
@@ -614,8 +623,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
     const isReveal = stage === 'reveal';
     const hasSecondary = step.secondaryClueCells.length > 0;
     const stageOrder = isSpotlight ? 1 : stage === 'clue' ? 2 : 3;
-    const owlMood =
-      quizState === 'correct' ? 'win' : quizState === 'wrong' ? 'comfort' : 'think';
+    const owlMood = quizState === 'correct' ? 'win' : quizState === 'wrong' ? 'comfort' : 'think';
 
     const handleQuizAnswer = (optionId: 'reveal' | 'flag' | 'unflag') => {
       if (!step.quiz) return;
@@ -804,7 +812,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                 <>
                   <ol className="flex flex-col gap-1.5 text-xs sm:text-[13px] leading-relaxed">
                     {step.guideSteps.map((line, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
+                      <li key={line} className="flex items-start gap-2">
                         <span
                           className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5"
                           style={{
@@ -896,8 +904,7 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                   <div
                     className="flex items-center gap-1.5 text-xs font-semibold"
                     style={{
-                      color:
-                        step.action === 'reveal' ? 'var(--accent-safe)' : 'var(--accent-mine)',
+                      color: step.action === 'reveal' ? 'var(--accent-safe)' : 'var(--accent-mine)',
                     }}
                   >
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -981,9 +988,9 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs sm:text-sm font-bold">
-                  {isRandomEndgame
-                    ? '随机 30 秒残局挑战'
-                    : `道馆第 ${activePuzzle!.order} 关 · ${activePuzzle!.title}`}
+                  {activePuzzle
+                    ? `道馆第 ${activePuzzle.order} 关 · ${activePuzzle.title}`
+                    : '随机 30 秒残局挑战'}
                 </span>
                 <span
                   className="px-2 py-0.5 rounded-full text-[10px] font-bold"
@@ -992,13 +999,13 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                     color: 'var(--accent-amber)',
                   }}
                 >
-                  {isRandomEndgame ? randomEndgameBadge ?? '纯逻辑收官' : activePuzzle!.skillBadge}
+                  {activePuzzle ? activePuzzle.skillBadge : (randomEndgameBadge ?? '纯逻辑收官')}
                 </span>
               </div>
               <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                {isRandomEndgame
-                  ? '最后几步关键推理！100% 纯逻辑可解，卡壳随时点「推理提示」'
-                  : activePuzzle!.goalSummary}
+                {activePuzzle
+                  ? activePuzzle.goalSummary
+                  : '最后几步关键推理！100% 纯逻辑可解，卡壳随时点「探照灯提示」'}
               </p>
             </div>
           </div>

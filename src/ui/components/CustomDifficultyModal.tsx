@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
 import { Grid3X3, X } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { CUSTOM_LIMITS, getMaxMinesForSize } from '../../engine/presets';
 import { useGameStore } from '../../state/useGameStore';
 
@@ -44,17 +45,20 @@ export const CustomDifficultyModal: React.FC<CustomDifficultyModalProps> = ({ op
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="关闭自定义难度弹窗"
+        tabIndex={-1}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] cursor-default"
+      />
       <form
         role="dialog"
         aria-modal="true"
         aria-label="自定义难度"
         onSubmit={handleSubmit}
-        className="ceramic-card w-full max-w-md rounded-3xl p-5 sm:p-6 flex flex-col gap-4"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 ceramic-card w-full max-w-md rounded-3xl p-5 sm:p-6 flex flex-col gap-4"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

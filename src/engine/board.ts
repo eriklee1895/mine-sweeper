@@ -147,7 +147,11 @@ export interface RevealOutcome {
   won: boolean;
 }
 
-function finalizeWinIfComplete(cells: CellState[], board: BoardState, revealedCount: number): {
+function finalizeWinIfComplete(
+  cells: CellState[],
+  board: BoardState,
+  revealedCount: number,
+): {
   won: boolean;
   flaggedCount: number;
 } {
@@ -227,7 +231,12 @@ export function revealCell(board: BoardState, index: number): RevealOutcome {
     if (current.adjacentMines === 0) {
       const neighbors = getNeighbors(idx, board.cols, board.rows);
       for (const n of neighbors) {
-        if (visited[n] === 0 && !nextCells[n].revealed && nextCells[n].mark !== 'flag' && !nextCells[n].isMine) {
+        if (
+          visited[n] === 0 &&
+          !nextCells[n].revealed &&
+          nextCells[n].mark !== 'flag' &&
+          !nextCells[n].isMine
+        ) {
           visited[n] = 1;
           queue.push({ idx: n, wave: wave + 1 });
         }
@@ -290,8 +299,7 @@ export function toggleMark(
     nextMark = 'none';
   }
 
-  const flaggedDelta =
-    (nextMark === 'flag' ? 1 : 0) - (target.mark === 'flag' ? 1 : 0);
+  const flaggedDelta = (nextMark === 'flag' ? 1 : 0) - (target.mark === 'flag' ? 1 : 0);
 
   const nextCells = board.cells.slice();
   nextCells[index] = {
@@ -316,7 +324,7 @@ export function chordCell(board: BoardState, index: number): RevealOutcome {
     return { board, changed: false, revealedCountDelta: 0, maxWave: 0, hitMine: false, won: false };
   }
   const center = board.cells[index];
-  if (!center || !center.revealed || center.adjacentMines <= 0) {
+  if (!center?.revealed || center.adjacentMines <= 0) {
     return { board, changed: false, revealedCountDelta: 0, maxWave: 0, hitMine: false, won: false };
   }
 
@@ -402,7 +410,12 @@ export function chordCell(board: BoardState, index: number): RevealOutcome {
     if (current.adjacentMines === 0) {
       const adj = getNeighbors(idx, board.cols, board.rows);
       for (const n of adj) {
-        if (visited[n] === 0 && !nextCells[n].revealed && nextCells[n].mark !== 'flag' && !nextCells[n].isMine) {
+        if (
+          visited[n] === 0 &&
+          !nextCells[n].revealed &&
+          nextCells[n].mark !== 'flag' &&
+          !nextCells[n].isMine
+        ) {
           visited[n] = 1;
           queue.push({ idx: n, wave: wave + 1 });
         }

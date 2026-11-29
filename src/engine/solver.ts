@@ -204,7 +204,11 @@ function findL1Step(
   constraints: FrontierConstraint[],
   preferredAnchor?: number | null,
 ): ReasoningStep | null {
-  const candidates: Array<{ constraint: FrontierConstraint; kind: 'all-safe' | 'all-mines'; score: number }> = [];
+  const candidates: Array<{
+    constraint: FrontierConstraint;
+    kind: 'all-safe' | 'all-mines';
+    score: number;
+  }> = [];
   const anchor = preferredAnchor ?? board.lastActionIndex ?? Math.floor(board.cells.length / 2);
 
   for (const c of constraints) {
@@ -584,7 +588,7 @@ function solveComponent(
   // Order variables by highest constraint degree for faster pruning
   const localConstraints = componentConstraints.map((c) => ({
     target: c.remainingMines,
-    vars: c.unknowns.map((u) => varToLocal.get(u)!),
+    vars: c.unknowns.map((u) => varToLocal.get(u) ?? 0),
   }));
 
   const degree = new Int32Array(vars.length);
@@ -970,10 +974,7 @@ function findL3AndGlobalStep(
     }
 
     // Outside unknowns are all mines if even putting max mines on frontier leaves outside full
-    if (
-      outsideUnknowns.length > 0 &&
-      remainingTotalMines - sumMax === outsideUnknowns.length
-    ) {
+    if (outsideUnknowns.length > 0 && remainingTotalMines - sumMax === outsideUnknowns.length) {
       return {
         level: 'L3',
         technique: 'global-count',
@@ -1295,10 +1296,7 @@ export function verifyBoardSolvableWithoutGuessing(
       if (outsideUnknowns.length > 0 && sumMin === remainingTotal) {
         for (const u of outsideUnknowns) revealSafe(u);
         madeProgress = true;
-      } else if (
-        outsideUnknowns.length > 0 &&
-        remainingTotal - sumMax === outsideUnknowns.length
-      ) {
+      } else if (outsideUnknowns.length > 0 && remainingTotal - sumMax === outsideUnknowns.length) {
         for (const u of outsideUnknowns) flagMine(u);
         madeProgress = true;
       } else if (outsideUnknowns.length === 0) {

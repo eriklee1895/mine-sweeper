@@ -324,7 +324,7 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
           <span
             className="flex flex-col items-center justify-center leading-none"
             style={{ color: 'var(--accent-amber)' }}
-            aria-label="草稿假设是雷"
+            aria-hidden="true"
           >
             <span className="text-[0.82em] font-black">✕</span>
           </span>
@@ -332,7 +332,7 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
           <span
             className="flex items-center justify-center leading-none"
             style={{ color: 'var(--accent-teal)' }}
-            aria-label="草稿假设安全"
+            aria-hidden="true"
           >
             <span className="text-[0.84em] font-black">○</span>
           </span>
@@ -345,7 +345,11 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         ) : hintRole === 'target-mine' ? (
           <span
             className="opacity-70 flex items-center justify-center"
-            style={{ width: iconSizePx * 0.85, height: iconSizePx * 0.85, color: 'var(--accent-mine)' }}
+            style={{
+              width: iconSizePx * 0.85,
+              height: iconSizePx * 0.85,
+              color: 'var(--accent-mine)',
+            }}
             aria-hidden="true"
           >
             <CeramicFlagIcon className="w-full h-full" />

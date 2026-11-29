@@ -1,4 +1,8 @@
-import { generateMineLayout, type GenerateBoardParams, type GenerateBoardResult } from '../engine/generator';
+import {
+  type GenerateBoardParams,
+  type GenerateBoardResult,
+  generateMineLayout,
+} from '../engine/generator';
 
 export interface WorkerRequestMessage {
   requestId: number;

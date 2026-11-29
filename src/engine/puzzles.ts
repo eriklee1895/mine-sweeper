@@ -157,7 +157,8 @@ export const REASONING_PUZZLES: PuzzleDefinition[] = [
     title: '2-3 变身 1-2',
     skillBadge: '化简减法',
     level: 'L2',
-    goalSummary: '看到 2 和 3 别害怕！先把旁边已插好的小红旗减掉，它们就会变成你刚学会的 1-2 定律！',
+    goalSummary:
+      '看到 2 和 3 别害怕！先把旁边已插好的小红旗减掉，它们就会变成你刚学会的 1-2 定律！',
     cols: 4,
     rows: 4,
     mines: [rc(0, 1, 4), rc(0, 2, 4), rc(2, 0, 4)],

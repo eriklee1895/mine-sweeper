@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { analyzeDraftConflicts, getNeighbors } from '../../engine/board';
 import { useGameStore } from '../../state/useGameStore';
-import { CellTile, type CellHintRole } from './CellTile';
+import { type CellHintRole, CellTile } from './CellTile';
 
 interface BoardGridProps {
   cellSize: number;
@@ -28,9 +29,12 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
   const [hoveredClueIndex, setHoveredClueIndex] = useState<number | null>(null);
   const isKidsMode = settings.experienceMode === 'kids';
 
+  const resetKey = `${board.cols}x${board.rows}:${board.firstClickIndex}:${board.status}:${isKidsMode}`;
   useEffect(() => {
-    setHoveredClueIndex(null);
-  }, [board.cols, board.rows, board.firstClickIndex, board.status, isKidsMode]);
+    if (resetKey) {
+      setHoveredClueIndex(null);
+    }
+  }, [resetKey]);
 
   // Kids Mode cognitive scaffolding:
   // - satisfied (all surrounding cells resolved cleanly -> gentle visual de-noising)
@@ -100,7 +104,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       };
     } else if (activeClue !== null && board.status === 'playing') {
       const c = board.cells[activeClue];
-      if (c && c.revealed && c.adjacentMines > 0) {
+      if (c?.revealed && c.adjacentMines > 0) {
         const nbs = getNeighbors(activeClue, board.cols, board.rows);
         let flags = 0;
         let draftMines = 0;
@@ -180,7 +184,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
       return new Set<number>();
     }
     const cell = board.cells[activeClue];
-    if (!cell || !cell.revealed || cell.adjacentMines <= 0) return new Set<number>();
+    if (!cell?.revealed || cell.adjacentMines <= 0) return new Set<number>();
 
     const neighbors = getNeighbors(activeClue, board.cols, board.rows);
     return new Set(neighbors.filter((n) => !board.cells[n].revealed));
@@ -197,8 +201,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
 
     // Stage 1 (Detective Spotlight): ONLY highlight starting clue numbers without spoiling target/shared cells
     if (stage === 'spotlight') {
-      const hasClueCells =
-        step.primaryClueCells.length > 0 || step.secondaryClueCells.length > 0;
+      const hasClueCells = step.primaryClueCells.length > 0 || step.secondaryClueCells.length > 0;
 
       if (hasClueCells) {
         for (const idx of step.secondaryClueCells) {
@@ -339,8 +342,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
         </div>
       )}
 
-      <div
-        role="grid"
+      <section
         aria-label={`${board.cols} 列 ${board.rows} 行扫雷棋盘`}
         className={`ceramic-tray rounded-2xl inline-grid select-none ${
           activeHint
@@ -389,7 +391,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
             />
           );
         })}
-      </div>
+      </section>
     </div>
   );
 };

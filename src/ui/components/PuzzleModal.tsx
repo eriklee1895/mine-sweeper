@@ -1,5 +1,5 @@
-import React from 'react';
 import { CheckCircle2, Dices, Play, Sparkles, X } from 'lucide-react';
+import type React from 'react';
 import { REASONING_PUZZLES } from '../../engine/puzzles';
 import type { PuzzleBelt } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
@@ -52,16 +52,19 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({ open, onClose }) => {
   const pct = Math.round((doneCount / REASONING_PUZZLES.length) * 100);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="关闭推理道馆"
+        tabIndex={-1}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] cursor-default"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="推理道馆"
-        className="ceramic-card w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl p-5 sm:p-6 flex flex-col gap-4"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 ceramic-card w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl p-5 sm:p-6 flex flex-col gap-4"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
@@ -72,7 +75,9 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({ open, onClose }) => {
             />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold leading-tight">推理道馆 · 残局训练营</h2>
+                <h2 className="text-base sm:text-lg font-bold leading-tight">
+                  推理道馆 · 残局训练营
+                </h2>
                 <span
                   className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums"
                   style={{
@@ -185,7 +190,10 @@ export const PuzzleModal: React.FC<PuzzleModalProps> = ({ open, onClose }) => {
                     >
                       {section.title}
                     </span>
-                    <span className="text-[11px] hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
+                    <span
+                      className="text-[11px] hidden sm:inline"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
                       {section.subtitle}
                     </span>
                   </div>

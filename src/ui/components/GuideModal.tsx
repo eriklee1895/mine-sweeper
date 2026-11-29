@@ -1,4 +1,3 @@
-import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Brain,
@@ -11,6 +10,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { CeramicFlagIcon, CeramicMineIcon, CoachOwlAvatar } from './Icons';
 
 interface GuideModalProps {
@@ -94,11 +95,7 @@ const MiniTile: React.FC<{ spec: MiniCellSpec }> = ({ spec }) => {
                 : {};
 
   const draftClass =
-    spec.draft === 'mine'
-      ? 'tile-draft-mine'
-      : spec.draft === 'safe'
-        ? 'tile-draft-safe'
-        : '';
+    spec.draft === 'mine' ? 'tile-draft-mine' : spec.draft === 'safe' ? 'tile-draft-safe' : '';
 
   return (
     <div
@@ -140,8 +137,7 @@ const MiniTile: React.FC<{ spec: MiniCellSpec }> = ({ spec }) => {
           aria-hidden="true"
           className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center text-[9px] font-black text-white shadow-sm"
           style={{
-            backgroundColor:
-              spec.ring === 'teal' ? 'var(--accent-teal)' : 'var(--accent-amber)',
+            backgroundColor: spec.ring === 'teal' ? 'var(--accent-teal)' : 'var(--accent-amber)',
           }}
         >
           {spec.badge}
@@ -649,7 +645,8 @@ const REASONING_LESSONS: AnimatedLesson[] = [
       },
       {
         stepLabel: '2. 铅笔试演',
-        caption: '假如右上角是雷（画 ✕）→ 最右的 1 满雷了，它左边必须安全（画 ○）→ 旁边的 2 只剩前两格，只好全画 ✕！',
+        caption:
+          '假如右上角是雷（画 ✕）→ 最右的 1 满雷了，它左边必须安全（画 ○）→ 旁边的 2 只剩前两格，只好全画 ✕！',
         formula: { text: '假设最右格是 ✕ → 顺推迫使左两格全是 ✕', tone: 'teal' },
         cells: [
           { state: 'hidden', draft: 'mine' },
@@ -664,7 +661,8 @@ const REASONING_LESSONS: AnimatedLesson[] = [
       },
       {
         stepLabel: '3. 发现撞车！',
-        caption: '⚡ 撞车啦！最左边的数字 1 旁边居然挤了 2 个 ✕，完全装不下！说明开头的假设不成立！',
+        caption:
+          '⚡ 撞车啦！最左边的数字 1 旁边居然挤了 2 个 ✕，完全装不下！说明开头的假设不成立！',
         formula: { text: '⚡ 数字 1 装不下 2 颗雷 → 假设矛盾！', tone: 'mine' },
         cells: [
           { state: 'hidden', draft: 'mine' },
@@ -815,12 +813,14 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose, onOpenDoj
 
   // Reset frame when switching track or lesson
   useEffect(() => {
-    setFrameIndex(0);
+    if (track && lessonIndex >= 0) {
+      setFrameIndex(0);
+    }
   }, [track, lessonIndex]);
 
   // Smooth auto-play animation loop
   useEffect(() => {
-    if (!open || !playing) return;
+    if (!open || !playing || !lesson.id) return;
     const timer = setInterval(() => {
       setFrameIndex((prev) => (prev + 1) % lesson.frames.length);
     }, FRAME_DURATION_MS);
@@ -853,16 +853,19 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose, onOpenDoj
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/45 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+      <button
+        type="button"
+        aria-label="关闭小课堂"
+        tabIndex={-1}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/45 backdrop-blur-[2px] cursor-default"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="小猫头鹰互动小课堂"
-        className="ceramic-card w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl p-4 sm:p-6 flex flex-col gap-4"
-        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 ceramic-card w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl p-4 sm:p-6 flex flex-col gap-4"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
@@ -998,9 +1001,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose, onOpenDoj
                 frame.hudPulse ? 'counter-pop' : ''
               }`}
               style={{
-                backgroundColor: frame.hudPulse
-                  ? 'var(--accent-amber-soft)'
-                  : 'var(--bg-surface)',
+                backgroundColor: frame.hudPulse ? 'var(--accent-amber-soft)' : 'var(--bg-surface)',
                 color: frame.hudPulse ? 'var(--accent-amber)' : 'var(--text-primary)',
                 border: `1.5px solid ${
                   frame.hudPulse ? 'var(--accent-amber)' : 'var(--border-subtle)'
@@ -1017,9 +1018,14 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose, onOpenDoj
             className="ceramic-tray p-2.5 rounded-2xl inline-grid gap-1.5"
             style={{ gridTemplateColumns: `repeat(${lesson.cols}, minmax(0, 1fr))` }}
           >
-            {frame.cells.map((cell, i) => (
-              <MiniTile key={`${lesson.id}-${i}`} spec={cell} />
-            ))}
+            {frame.cells
+              .map((spec, pos) => ({
+                tileKey: `${lesson.id}-r${Math.floor(pos / lesson.cols)}c${pos % lesson.cols}`,
+                spec,
+              }))
+              .map(({ tileKey, spec }) => (
+                <MiniTile key={tileKey} spec={spec} />
+              ))}
           </div>
 
           {/* Optional Live Formula / Key Takeaway Pill */}
