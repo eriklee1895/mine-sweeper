@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="MineSweeper For Kids! — 儿童逻辑推理扫雷" width="100%" />
+  <img src="docs/banner.webp" alt="MineSweeper For Kids! — 儿童逻辑推理扫雷" width="100%" />
 </p>
 
 <p align="center">
