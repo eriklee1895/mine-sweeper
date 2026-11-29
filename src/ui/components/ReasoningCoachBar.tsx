@@ -401,23 +401,46 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
                 <X className="w-4 h-4" />
               </button>
 
-              {/* Prominent Mine Blast + Comforting Owl Hero Visual */}
-              <div className="flex items-center justify-center gap-3 pt-1">
-                <div
-                  className="relative w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm"
-                  style={{
-                    backgroundColor: 'var(--accent-mine-soft)',
-                    border: '2px solid var(--accent-mine)',
-                  }}
-                >
-                  <span aria-hidden="true" className="mine-blast-ring" />
-                  <CeramicMineIcon className="w-11 h-11 relative z-10" />
-                </div>
-                <CoachOwlAvatar
-                  mood="comfort"
-                  alt="捧着暖光小灯泡鼓励你的小猫头鹰"
-                  className="w-20 h-20"
-                />
+              {/* Unified Single Hero Visual: Comforting Owl with corner mine badge (Kids) or crisp Mine Emblem (Standard) */}
+              <div className="pt-1 flex items-center justify-center">
+                {settings.experienceMode === 'kids' ? (
+                  <div className="relative flex items-center justify-center">
+                    <div
+                      className="w-24 h-24 rounded-full flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'var(--accent-mine-soft)',
+                        border: '1.5px solid var(--border-subtle)',
+                      }}
+                    >
+                      <CoachOwlAvatar
+                        mood="comfort"
+                        alt="捧着暖光小灯泡鼓励你的小猫头鹰"
+                        className="w-20 h-20"
+                      />
+                    </div>
+                    <div
+                      className="absolute -bottom-1 -right-1 w-10 h-10 rounded-full flex items-center justify-center shadow-md"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '2px solid var(--accent-mine)',
+                      }}
+                    >
+                      <span aria-hidden="true" className="mine-blast-ring" />
+                      <CeramicMineIcon className="w-7 h-7 relative z-10" />
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="relative w-20 h-20 rounded-full flex items-center justify-center shadow-sm"
+                    style={{
+                      backgroundColor: 'var(--accent-mine-soft)',
+                      border: '2px solid var(--accent-mine)',
+                    }}
+                  >
+                    <span aria-hidden="true" className="mine-blast-ring" />
+                    <CeramicMineIcon className="w-12 h-12 relative z-10" />
+                  </div>
+                )}
               </div>
 
               {/* Headline & Coordinates */}
