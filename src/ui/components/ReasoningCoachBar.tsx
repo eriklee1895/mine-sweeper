@@ -17,7 +17,7 @@ import { DIFFICULTY_PRESETS } from '../../engine/presets';
 import { RANDOM_ENDGAME_ID, REASONING_PUZZLES } from '../../engine/puzzles';
 import type { DifficultyId, MathFormulaHint } from '../../engine/types';
 import { useGameStore } from '../../state/useGameStore';
-import { CeramicBadgeImage, CoachOwlAvatar } from './Icons';
+import { CeramicBadgeImage, CeramicMineIcon, CoachOwlAvatar } from './Icons';
 
 interface ReasoningCoachBarProps {
   onOpenDojo?: () => void;
@@ -102,11 +102,44 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
   const updateSettings = useGameStore((s) => s.updateSettings);
 
   const [quizState, setQuizState] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [showLossModal, setShowLossModal] = useState(false);
+  const [lossModalDismissed, setLossModalDismissed] = useState(false);
 
   // Reset quiz feedback whenever a new hint step appears or clears
   useEffect(() => {
     setQuizState('idle');
   }, [activeHint?.step]);
+
+  // Brief delay on mine hit so the child sees the blast shockwave on the board first, then pop centered alert modal
+  useEffect(() => {
+    if (board.status !== 'lost') {
+      setShowLossModal(false);
+      setLossModalDismissed(false);
+      return;
+    }
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const delayMs = reducedMotion ? 0 : 360;
+    const timer = setTimeout(() => {
+      setShowLossModal(true);
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [board.status, board.explodedIndex]);
+
+  // Allow Escape to dismiss the centered mine alert modal so the player can inspect the board
+  useEffect(() => {
+    if (!showLossModal || lossModalDismissed) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLossModalDismissed(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLossModal, lossModalDismissed]);
 
   const isRandomEndgame = activePuzzleId === RANDOM_ENDGAME_ID;
   const activePuzzle =
@@ -314,87 +347,240 @@ export const ReasoningCoachBar: React.FC<ReasoningCoachBarProps> = ({ onOpenDojo
     );
   }
 
-  // 2. Gentle Mine-Undo Learning Banner
+  // 2. Centered Mine Blast Alert Modal + Compact Fallback Bar when dismissed to inspect board
   if (board.status === 'lost') {
+    const canUndo =
+      !mineFullRevealed && settings.experienceMode === 'kids' && settings.allowUndoOnMine;
+    const explodedCoord =
+      board.explodedIndex !== null
+        ? `第 ${Math.floor(board.explodedIndex / board.cols) + 1} 行第 ${(board.explodedIndex % board.cols) + 1} 列`
+        : null;
+
+    const handleRestartLost = () => {
+      if (isRandomEndgame) {
+        startRandomEndgame();
+      } else if (activePuzzle) {
+        startPuzzle(activePuzzle.id);
+      } else {
+        newGame();
+      }
+    };
+
+    const handleRevealBoardAndClose = () => {
+      revealAllOnLoss();
+      setLossModalDismissed(true);
+    };
+
     return (
-      <section aria-live="polite" className="w-full max-w-2xl mx-auto px-3 sm:px-6">
-        <div
-          className="ceramic-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          style={{ borderColor: 'var(--accent-mine)' }}
-        >
-          <div className="flex items-center gap-3">
-            <CoachOwlAvatar
-              mood="comfort"
-              alt="捧着暖光小灯泡鼓励你的小猫头鹰"
-              className="w-14 h-14 sm:w-16 sm:h-16"
-            />
-            <div>
-              <h2 className="text-sm font-bold flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-full inline-block"
-                  style={{ backgroundColor: 'var(--accent-mine)' }}
-                />
-                {mineFullRevealed ? '这一局踩到雷啦' : '哎呀，踩到一颗小地雷啦～'}
-              </h2>
-              <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                {mineFullRevealed
-                  ? '没关系，看看雷的分布，下一局用推理一步步找出来！'
-                  : '没关系，逻辑就是从试错里练出来的。撤回这一步，小猫头鹰就近带你看看这里怎么推！'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {!mineFullRevealed && settings.experienceMode === 'kids' && settings.allowUndoOnMine && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => undoMineHit(false)}
-                  className="ceramic-btn px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Undo2 className="w-3.5 h-3.5" />
-                  撤回一步
-                </button>
-                <button
-                  type="button"
-                  onClick={() => undoMineHit(true)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
-                  style={{ backgroundColor: 'var(--accent-amber)' }}
-                >
-                  <Lightbulb className="w-3.5 h-3.5" />
-                  撤回并看怎么推
-                </button>
-                <button
-                  type="button"
-                  onClick={revealAllOnLoss}
-                  className="px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer hover:underline"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  查看全盘
-                </button>
-              </>
-            )}
-
-            {(mineFullRevealed || settings.experienceMode !== 'kids' || !settings.allowUndoOnMine) && (
+      <>
+        {/* Centered Mine Alert Modal (pops cleanly in viewport center so zero scrolling on small screens) */}
+        {showLossModal && !lossModalDismissed && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[2px]"
+            onClick={() => setLossModalDismissed(true)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="踩到地雷提醒"
+              className="ceramic-card mine-modal-pop w-full max-w-md rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center gap-4 relative"
+              style={{
+                borderColor: 'var(--accent-mine)',
+                borderWidth: '1.5px',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
-                onClick={() =>
-                  isRandomEndgame
-                    ? startRandomEndgame()
-                    : activePuzzle
-                      ? startPuzzle(activePuzzle.id)
-                      : newGame()
-                }
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
-                style={{ backgroundColor: 'var(--accent-amber)' }}
+                onClick={() => setLossModalDismissed(true)}
+                className="absolute top-3.5 right-3.5 w-8 h-8 rounded-xl flex items-center justify-center hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="关闭弹窗查看棋盘"
+                title="先看看棋盘"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                {isRandomEndgame ? '换一道随机残局' : activePuzzle ? '重玩这一关' : '重新开始'}
+                <X className="w-4 h-4" />
               </button>
-            )}
+
+              {/* Prominent Mine Blast + Comforting Owl Hero Visual */}
+              <div className="flex items-center justify-center gap-3 pt-1">
+                <div
+                  className="relative w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm"
+                  style={{
+                    backgroundColor: 'var(--accent-mine-soft)',
+                    border: '2px solid var(--accent-mine)',
+                  }}
+                >
+                  <span aria-hidden="true" className="mine-blast-ring" />
+                  <CeramicMineIcon className="w-11 h-11 relative z-10" />
+                </div>
+                <CoachOwlAvatar
+                  mood="comfort"
+                  alt="捧着暖光小灯泡鼓励你的小猫头鹰"
+                  className="w-20 h-20"
+                />
+              </div>
+
+              {/* Headline & Coordinates */}
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="flex items-center gap-2 flex-wrap justify-center">
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold"
+                    style={{
+                      backgroundColor: 'var(--accent-mine-soft)',
+                      color: 'var(--accent-mine)',
+                    }}
+                  >
+                    💥 触发小地雷
+                  </span>
+                  {explodedCoord && (
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                      style={{
+                        backgroundColor: 'var(--bg-tray)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {explodedCoord}
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="text-lg sm:text-xl font-extrabold mt-0.5">
+                  {canUndo ? '哎呀，踩到一颗小地雷啦～' : '这一局踩到地雷啦'}
+                </h2>
+                <p
+                  className="text-xs sm:text-[13px] leading-relaxed max-w-sm"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {canUndo
+                    ? '没关系，逻辑就是从试错里练出来的！撤回这一步，小猫头鹰就近用探照灯带你看看这里怎么推！'
+                    : '没关系，可以先看看全盘雷区复盘一下，下一局继续靠推理拿下！'}
+                </p>
+              </div>
+
+              {/* Action Buttons (Large & Thumb-Friendly) */}
+              <div className="w-full flex flex-col gap-2 pt-1">
+                {canUndo ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => undoMineHit(true)}
+                      className="w-full py-2.5 px-4 rounded-2xl text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer text-white shadow-sm"
+                      style={{ backgroundColor: 'var(--accent-amber)' }}
+                    >
+                      <Lightbulb className="w-4 h-4" />
+                      撤回并看怎么推
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => undoMineHit(false)}
+                        className="ceramic-btn py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Undo2 className="w-4 h-4" />
+                        撤回一步
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRevealBoardAndClose}
+                        className="ceramic-btn py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <Eye className="w-4 h-4" />
+                        查看全盘雷区
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLossModalDismissed(true)}
+                      className="ceramic-btn py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      <Eye className="w-4 h-4" />
+                      查看全盘雷区
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRestartLost}
+                      className="py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 cursor-pointer text-white shadow-sm"
+                      style={{ backgroundColor: 'var(--accent-amber)' }}
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      {isRandomEndgame ? '换一道随机残局' : activePuzzle ? '重玩这一关' : '重新开始'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        )}
+
+        {/* Compact Bottom Strip (only shown after dismissing modal to inspect board) */}
+        {lossModalDismissed && (
+          <section aria-live="polite" className="w-full max-w-2xl mx-auto px-3 sm:px-6">
+            <div
+              className="ceramic-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
+              style={{ borderColor: 'var(--accent-mine)' }}
+            >
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: 'var(--accent-mine)' }}
+                />
+                <span className="text-xs sm:text-sm font-bold">
+                  {mineFullRevealed ? '全盘雷区已展开' : '已踩到地雷'}
+                  {explodedCoord ? `（${explodedCoord}）` : ''}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {canUndo ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => undoMineHit(false)}
+                      className="ceramic-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Undo2 className="w-3.5 h-3.5" />
+                      撤回一步
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => undoMineHit(true)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer text-white shadow-sm"
+                      style={{ backgroundColor: 'var(--accent-amber)' }}
+                    >
+                      <Lightbulb className="w-3.5 h-3.5" />
+                      撤回并看怎么推
+                    </button>
+                    <button
+                      type="button"
+                      onClick={revealAllOnLoss}
+                      className="px-2 py-1.5 rounded-xl text-xs font-medium cursor-pointer hover:underline"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      查看全盘
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRestartLost}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer text-white shadow-sm"
+                    style={{ backgroundColor: 'var(--accent-amber)' }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {isRandomEndgame ? '换一道随机残局' : activePuzzle ? '重玩这一关' : '重新开始'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </>
     );
   }
 

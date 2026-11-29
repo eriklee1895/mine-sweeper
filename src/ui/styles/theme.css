@@ -232,29 +232,97 @@ body {
   }
 }
 
-/* Gentle non-scary mine hit feedback */
+/* Unmistakable yet child-friendly mine blast feedback */
 .tile-exploded {
+  position: relative;
+  z-index: 8;
   background: var(--accent-mine-soft);
-  border: 1.5px solid var(--accent-mine);
-  animation: mine-gentle-shake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  border: 2px solid var(--accent-mine);
+  box-shadow:
+    0 0 0 3px var(--accent-mine-soft),
+    0 0 18px var(--accent-mine-soft);
+  animation: mine-gentle-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.mine-blast-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2.5px solid var(--accent-mine);
+  pointer-events: none;
+  animation: mine-shockwave 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.mine-blast-ring-delay {
+  border-color: var(--accent-amber);
+  animation-delay: 110ms;
+}
+
+@keyframes mine-shockwave {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.tray-mine-bump {
+  animation: tray-bump 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes tray-bump {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 1px, 0);
+  }
+  42% {
+    transform: translate3d(4px, -1px, 0);
+  }
+  65% {
+    transform: translate3d(-2.5px, 0.5px, 0);
+  }
+  85% {
+    transform: translate3d(1.5px, 0, 0);
+  }
+}
+
+.mine-modal-pop {
+  animation: mine-modal-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes mine-modal-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 @keyframes mine-gentle-shake {
   0%,
   100% {
-    transform: translateX(0);
+    transform: translateX(0) scale(1);
   }
-  20% {
-    transform: translateX(-3px);
+  18% {
+    transform: translateX(-4px) scale(1.1);
   }
-  45% {
-    transform: translateX(3px);
+  40% {
+    transform: translateX(4px) scale(1.06);
   }
-  70% {
-    transform: translateX(-2px);
+  64% {
+    transform: translateX(-2.5px) scale(1.02);
   }
-  88% {
-    transform: translateX(1.5px);
+  85% {
+    transform: translateX(1.5px) scale(1);
   }
 }
 

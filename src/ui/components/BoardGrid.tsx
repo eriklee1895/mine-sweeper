@@ -348,7 +348,7 @@ export const BoardGrid: React.FC<BoardGridProps> = ({
               ? 'board-hint-spotlight'
               : 'board-hint-active'
             : ''
-        }`}
+        } ${board.status === 'lost' ? 'tray-mine-bump' : ''}`}
         style={{
           gridTemplateColumns: `repeat(${board.cols}, ${cellSize}px)`,
           gap: `${gapPx}px`,

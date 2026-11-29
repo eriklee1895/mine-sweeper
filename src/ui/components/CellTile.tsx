@@ -64,6 +64,7 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
   }) => {
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const longPressFiredRef = useRef(false);
+    const isTouchActiveRef = useRef(false);
     const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
     const [pressingLong, setPressingLong] = useState(false);
 
@@ -77,6 +78,8 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
 
     const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
       if (e.button === 2) return;
+      longPressFiredRef.current = false;
+      isTouchActiveRef.current = e.pointerType === 'touch';
       onKeyboardFocus(cell.index);
 
       if (cell.revealed && cell.adjacentMines > 0) {
@@ -92,7 +95,6 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         touchMode !== 'draft'
       ) {
         pointerStartRef.current = { x: e.clientX, y: e.clientY };
-        longPressFiredRef.current = false;
         setPressingLong(true);
         longPressTimerRef.current = setTimeout(() => {
           longPressFiredRef.current = true;
@@ -124,6 +126,7 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
     };
 
     const handlePointerUp = () => {
+      isTouchActiveRef.current = false;
       clearLongPress();
       pointerStartRef.current = null;
     };
@@ -159,6 +162,11 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
 
     const handleContextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault();
+      // Mobile browsers emit `contextmenu` (~400-500ms) during a touch long-press;
+      // ignore it when a touch pointer is active or long-press already handled it.
+      if (longPressFiredRef.current || isTouchActiveRef.current) {
+        return;
+      }
       if (!cell.revealed && boardStatus === 'playing') {
         if (touchMode === 'draft') {
           onToggleDraft(cell.index);
@@ -256,6 +264,7 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
             '--ripple-delay': rippleDelay,
             '--win-delay': winDelay,
             '--lp-ms': `${longPressMs}ms`,
+            WebkitTouchCallout: 'none',
           } as React.CSSProperties
         }
         className={`relative select-none flex items-center justify-center font-extrabold tabular-nums leading-none cursor-pointer focus:outline-none ${baseStateClass} ${
@@ -273,16 +282,24 @@ export const CellTile: React.FC<CellTileProps> = React.memo(
         {/* Content inside tile */}
         {cell.revealed ? (
           cell.isMine ? (
-            <span
-              className="flex items-center justify-center"
-              style={{
-                width: iconSizePx,
-                height: iconSizePx,
-                color: cell.exploded ? 'var(--accent-mine)' : 'var(--text-secondary)',
-              }}
-            >
-              <CeramicMineIcon className="w-full h-full" />
-            </span>
+            <>
+              {cell.exploded && (
+                <>
+                  <span aria-hidden="true" className="mine-blast-ring" />
+                  <span aria-hidden="true" className="mine-blast-ring mine-blast-ring-delay" />
+                </>
+              )}
+              <span
+                className="relative z-10 flex items-center justify-center"
+                style={{
+                  width: iconSizePx,
+                  height: iconSizePx,
+                  color: cell.exploded ? 'var(--accent-mine)' : 'var(--text-secondary)',
+                }}
+              >
+                <CeramicMineIcon className="w-full h-full" />
+              </span>
+            </>
           ) : cell.adjacentMines > 0 ? (
             <span className={`num-${cell.adjacentMines}`}>{cell.adjacentMines}</span>
           ) : null
