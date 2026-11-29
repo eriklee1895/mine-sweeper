@@ -125,10 +125,3 @@ bun run build
 | `H` | 三阶渐进提示：第 1 次探照灯指路 → 第 2 次思路小问答 → 第 3 次揭晓推导结论 |
 | `R` | 重新开始当前棋盘（或重开当前道馆残局 / 再来一局随机 30 秒残局） |
 | `Esc` | 关闭推理提示或弹窗 |
-
----
-
-延伸阅读：
-- [儿童思维与玩法设计详解（`docs/kids-gameplay-guide.md`）](docs/kids-gameplay-guide.md)
-- [产品与视觉设计规范（`docs/superpowers/specs/2026-11-28-tactile-minesweeper-design.md`）](docs/superpowers/specs/2026-11-28-tactile-minesweeper-design.md)
-- [AI 协作与开发约定（`AGENTS.md`）](AGENTS.md)
